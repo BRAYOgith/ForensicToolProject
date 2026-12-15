@@ -57,7 +57,7 @@ function LoginPage({ setIsAuthenticated }) {
         }
 
         if (setIsAuthenticated) setIsAuthenticated(true);
-        navigate(data.is_admin ? '/admin' : '/', { replace: true });
+        navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
       } else {
         setError(data.error || 'Google login failed');
       }
@@ -108,7 +108,7 @@ function LoginPage({ setIsAuthenticated }) {
         }
 
         if (setIsAuthenticated) setIsAuthenticated(true);
-        navigate(data.is_admin ? '/admin' : '/', { replace: true });
+        navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
       } else {
         setError(data.error || 'Passkey login failed');
       }
@@ -121,26 +121,43 @@ function LoginPage({ setIsAuthenticated }) {
   };
 
   const handleFacebookLogin = () => {
-    if (!window.FB) {
-      setError('Facebook SDK not loaded yet. Please try again.');
+    const triggerLogin = () => {
+      window.FB.init({
+        appId: process.env.REACT_APP_FACEBOOK_APP_ID || '2015392212441918',
+        cookie: true,
+        xfbml: true,
+        version: 'v19.0'
+      });
+
+      window.FB.login((response) => {
+        if (response.status === 'connected') {
+          const accessToken = response.authResponse.accessToken;
+          submitFacebookToken(accessToken);
+        } else {
+          setError('Facebook login cancelled or failed.');
+        }
+      }, { scope: 'public_profile,email' });
+    };
+
+    if (window.FB) {
+      triggerLogin();
       return;
     }
-    
-    window.FB.init({
-      appId      : '2015392212441918',
-      cookie     : true,
-      xfbml      : true,
-      version    : 'v19.0'
-    });
-    
-    window.FB.login((response) => {
-      if (response.status === 'connected') {
-        const accessToken = response.authResponse.accessToken;
-        submitFacebookToken(accessToken);
-      } else {
-        setError('Facebook login cancelled or failed.');
-      }
-    }, { scope: 'public_profile,email' });
+
+    const existingScript = document.getElementById('facebook-jssdk');
+    if (existingScript) {
+      setError('Facebook SDK is still loading. Please try again in a moment.');
+      return;
+    }
+
+    window.fbAsyncInit = triggerLogin;
+    const js = document.createElement('script');
+    js.id = 'facebook-jssdk';
+    js.src = 'https://connect.facebook.net/en_US/sdk.js';
+    js.async = true;
+    js.defer = true;
+    js.onerror = () => setError('Could not load Facebook SDK. Please use email or Google sign-in.');
+    document.body.appendChild(js);
   };
 
   const submitFacebookToken = async (accessToken) => {
@@ -167,7 +184,7 @@ function LoginPage({ setIsAuthenticated }) {
         }
 
         if (setIsAuthenticated) setIsAuthenticated(true);
-        navigate(data.is_admin ? '/admin' : '/', { replace: true });
+        navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
       } else {
         setError(data.error || 'Facebook login failed');
       }
@@ -211,7 +228,7 @@ function LoginPage({ setIsAuthenticated }) {
         if (data.is_admin) {
           navigate('/admin', { replace: true });
         } else {
-          navigate('/', { replace: true });
+          navigate('/analyze', { replace: true });
         }
       } else {
         setError(data.error || 'Login failed');

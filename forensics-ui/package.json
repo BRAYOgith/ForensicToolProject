@@ -55,6 +55,7 @@
   "reactSnap": {
     "include": [
       "/",
+      "/pricing",
       "/methodology",
       "/docs",
       "/use-cases"

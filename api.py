@@ -996,7 +996,7 @@ def register():
     c = conn.cursor()
     try:
         c.execute('INSERT INTO users (username, password, email, is_active, account_status, password_history, last_password_change, failed_attempts) VALUES (?, ?, ?, 0, ?, ?, ?, 0)', 
-                  (username, hashed, email, 'pending', password_history_json, datetime.now().isoformat()))
+                  (username, hashed, email, 'active', password_history_json, datetime.now().isoformat()))
         user_id = c.lastrowid
         if not user_id:
             c.execute('SELECT id FROM users WHERE username = ?', (username,))
@@ -1011,7 +1011,7 @@ def register():
         }, app.config['SECRET_KEY'])
         send_forensic_email(email, activation_token, email_type="activation")
         conn.close()
-        return jsonify({'message': 'Registration successful. Please check your email to activate your account, then wait for admin approval.'}), 201
+        return jsonify({'message': 'Registration successful. Check your email to activate your account and start immediately.'}), 201
     except sqlite3.IntegrityError:
         conn.close()
         return jsonify({'error': 'Registration could not be completed. Please try a different username or email.'}), 400
@@ -1073,15 +1073,15 @@ def activate():
             </div>
             """, 200
 
-        c.execute('UPDATE users SET is_active = 1, account_status = ? WHERE id = ?', ('pending', user_id))
+        c.execute('UPDATE users SET is_active = 1, account_status = ? WHERE id = ?', ('active', user_id))
         conn.commit()
-        logger.info(f"User ID {user_id} activated successfully - pending admin approval")
+        logger.info(f"User ID {user_id} activated successfully")
         conn.close()
 
         return f"""
         <div style="text-align:center; padding:50px; font-family:Arial;">
             <h1 style="color:green;">Account Activated Successfully!</h1>
-            <p>Your email has been verified. Please wait for admin to approve your account before logging in.</p>
+            <p>Your email has been verified. You can now log in and start using ChainForensix.</p>
             <a href="{frontend_url}/login" style="color:#1a73e8; font-size:18px;">Go to Login -></a>
         </div>
         """, 200
@@ -1941,9 +1941,17 @@ def search_x_posts(current_user):
 def fetch_x_post(current_user):
     try:
         data = request.get_json()
-        post_id = data.get('post_id')
-        if not post_id:
-            return jsonify({"error": "Post ID required"}), 400
+        raw_post_id = str(data.get('post_id') or '').strip()
+        if not raw_post_id:
+            return jsonify({"error": "X Post URL or numeric Post ID required"}), 400
+
+        url_match = re.search(r'(?:x\.com|twitter\.com)/(?:[^/]+/)?status(?:es)?/(\d+)', raw_post_id, re.IGNORECASE)
+        if url_match:
+            post_id = url_match.group(1)
+        elif raw_post_id.isdigit():
+            post_id = raw_post_id
+        else:
+            return jsonify({"error": "Invalid X Post URL or ID. Paste a full X status link or numeric Post ID."}), 400
 
         # Request full context + entities + media + note_tweet for full long-form content
         url = (
@@ -2974,8 +2982,8 @@ CHATBOT_KB = {
         "response": "To generate a forensic report:\n\n1. Go to the **Reports** page\n2. View your analysis statistics and activity metrics\n3. Click **Generate Report** to create a professional PDF\n4. The report includes: evidence summary, AI classification results, blockchain verification, and audit trail\n\nReports are downloadable as PDF files for legal or investigative use."
     },
     "pricing": {
-        "keywords": ["pricing", "cost", "how much", "free", "paid", "subscription", "plans"],
-        "response": "ChainForensix is currently available for use. For detailed pricing information and enterprise plans, I'd recommend speaking with one of our experts who can tailor a solution to your needs.\n\nWould you like to schedule a consultation with a forensic expert?"
+        "keywords": ["pricing", "cost", "how much", "free", "paid", "subscription", "plans", "mainnet", "donate", "sponsor", "license", "buy"],
+        "response": "ChainForensix offers four options on our **Pricing & Support** page (/pricing):\n\n* **Free Community Sandbox**: Free X capture, AI triage, Swahili/English OCR, and Sepolia testnet anchoring.\n* **Client-Funded Mainnet & Certified Dossier**: Pay per case (from KES 2,500 / $20) for mainnet blockchain anchoring and court-ready PDF dossiers.\n* **Institutional Licensing & Acquisition**: White-label deployment or full platform acquisition for law firms, NGOs, and media houses.\n* **Sponsor Mainnet Launch**: Support our transition to permanent mainnet.\n\nWould you like to schedule a consultation or request a certified dossier?"
     },
     "schedule": {
         "keywords": ["schedule", "appointment", "consultation", "book", "meeting", "call"],

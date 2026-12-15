@@ -10,7 +10,7 @@
     --text-primary: #1e293b;
     --text-secondary: #475569;
     --accent-primary: #2563eb;
-    /* Brighter Blue */
+    --accent-primary-rgb: 37 99 235;
     --accent-secondary: #d97706;
     /* Brighter Gold/Orange */
     --border-color: #cbd5e1;
@@ -31,7 +31,7 @@
     --text-primary: #f8fafc;
     --text-secondary: #cbd5e1;
     --accent-primary: #22d3ee;
-    /* Brighter Cyan */
+    --accent-primary-rgb: 34 211 238;
     --accent-secondary: #34d399;
     /* Brighter Emerald */
     --border-color: rgba(255, 255, 255, 0.15);
@@ -49,6 +49,7 @@
     --text-primary: #000000 !important;
     --text-secondary: #1a1a1a !important;
     --accent-primary: #0000ee !important;
+    --accent-primary-rgb: 0 0 238;
     --border-color: #000000 !important;
     font-size: 120% !important;
     font-weight: 500;

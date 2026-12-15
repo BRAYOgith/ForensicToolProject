@@ -1,8 +1,11 @@
-# https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
 
-# AI Bot Optimization (GEO)
 User-agent: GPTBot
 Allow: /
 

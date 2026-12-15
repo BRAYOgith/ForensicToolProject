@@ -2,31 +2,31 @@ import React from 'react';
 import { Helmet } from 'react-helmet-async';
 
 const SEO = ({ title, description, keywords, canonical, type = 'website', image }) => {
-    const siteTitle = 'ChainForensix | Forensic X Post Tool';
+    const siteUrl = 'https://chainforensix.com';
+    const siteTitle = 'ChainForensix | Forensic X Post Evidence & AI Defamation Audit';
     const currentTitle = title ? `${title} | ChainForensix` : siteTitle;
-    const currentDescription = description || 'ChainForensix: The premier Forensic X post tool. Capture, analyze, and secure digital evidence on the blockchain.';
-    const currentUrl = canonical || 'https://chainforensix.com/';
+    const currentDescription = description || 'Capture, analyze, and preserve X (Twitter) posts as court-ready digital evidence with Afro-XLMR defamation detection, English & Swahili OCR, and blockchain proof.';
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+    const currentUrl = canonical || `${siteUrl}${pathname === '/' ? '/' : pathname}`;
+    const currentImage = image || `${siteUrl}/logo512.png`;
 
     return (
         <Helmet>
-            {/* Standard Metadata */}
             <title>{currentTitle}</title>
             <meta name="description" content={currentDescription} />
             {keywords && <meta name="keywords" content={keywords} />}
             <link rel="canonical" href={currentUrl} />
 
-            {/* Open Graph / Facebook */}
             <meta property="og:type" content={type} />
             <meta property="og:url" content={currentUrl} />
             <meta property="og:title" content={currentTitle} />
             <meta property="og:description" content={currentDescription} />
-            {image && <meta property="og:image" content={image} />}
+            <meta property="og:image" content={currentImage} />
 
-            {/* Twitter */}
             <meta name="twitter:card" content="summary_large_image" />
             <meta name="twitter:title" content={currentTitle} />
             <meta name="twitter:description" content={currentDescription} />
-            {image && <meta name="twitter:image" content={image} />}
+            <meta name="twitter:image" content={currentImage} />
         </Helmet>
     );
 };

@@ -11,6 +11,7 @@ import ResetPasswordPage from './ResetPasswordPage';
 import MethodologyPage from './MethodologyPage';
 import DocumentationPage from './DocumentationPage';
 import UseCasesPage from './UseCasesPage';
+import PricingPage from './PricingPage';
 import PrivacyPage from './PrivacyPage';
 import TermsPage from './TermsPage';
 import Footer from './Footer';
@@ -222,14 +223,15 @@ function MainLayout() {
             {!isAuthenticated ? (
               <>
                 <Link to="/" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Home</Link>
+                <Link to="/pricing" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Pricing &amp; Support</Link>
                 <Link to="/methodology" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Methodology</Link>
-                <Link to="/docs" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Docs</Link>
                 <Link to="/use-cases" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Use Cases</Link>
+                <Link to="/docs" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Docs</Link>
                 <Link
                   to="/login"
-                  className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors border border-[var(--border-color)] hover:border-[var(--accent-primary)] px-5 py-2 rounded-md hover:bg-[var(--bg-secondary)]"
+                  className="bg-accent text-white hover:opacity-90 font-semibold text-sm uppercase tracking-wider px-5 py-2.5 rounded-md transition-all shadow-sm"
                 >
-                  Client Portal
+                  Start Free
                 </Link>
               </>
             ) : (
@@ -266,6 +268,7 @@ function MainLayout() {
       <main id="main-content" role="main" className="flex-1 flex flex-col">
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
           <Route path="/methodology" element={<MethodologyPage />} />
           <Route path="/docs" element={<DocumentationPage />} />
           <Route path="/use-cases" element={<UseCasesPage />} />

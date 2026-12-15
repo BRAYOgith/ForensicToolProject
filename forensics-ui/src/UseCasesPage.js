@@ -7,8 +7,8 @@ const UseCasesPage = () => {
         <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] font-sans transition-colors duration-300">
             <SEO
                 title="Use Cases & Applications"
-                description="Explore how ChainForensix aids Justice Seekers, Legal Counsel, and OSINT investigators in securing immutable social media evidence."
-                keywords="Forensics Use Cases, Legal Evidence, Digital Harassment, OSINT Investigation, Defamation Lawsuit Support"
+                description="Explore how ChainForensix helps victims of online abuse, legal counsel, NGOs, and OSINT investigators preserve verifiable social media evidence."
+                keywords="Forensics Use Cases, Legal Evidence, Digital Harassment, OSINT Investigation, Defamation Lawsuit Support, Election Monitoring Kenya"
                 canonical="https://chainforensix.com/use-cases"
             />
 
@@ -19,14 +19,12 @@ const UseCasesPage = () => {
                         Use Cases
                     </h1>
                     <p className="text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
-                        Tailored forensic solutions for victims, legal professionals, and investigators.
+                        Practical forensic workflows for harassment victims, legal practitioners, human rights NGOs, and investigators.
                     </p>
                 </div>
             </header>
 
             <main className="py-16 max-w-5xl mx-auto px-6">
-
-                {/* Justice Seekers */}
                 <section className="mb-24 grid md:grid-cols-2 gap-12 items-center">
                     <div>
                         <div className="flex items-center gap-3 mb-4">
@@ -38,34 +36,33 @@ const UseCasesPage = () => {
                             <h2 className="text-3xl font-heading font-bold text-[var(--text-primary)]">Justice Seekers</h2>
                         </div>
                         <p className="text-[var(--text-secondary)] mb-6 leading-relaxed">
-                            For individuals facing online harassment, cyberstalking, or defamation, time is critical. Perpetrators often delete incriminating posts once they know an investigation is underway.
+                            For individuals facing online harassment, cyberstalking, or defamation, timing is critical. Perpetrators frequently delete posts or lock accounts the moment they anticipate legal action.
                         </p>
                         <ul className="space-y-3 mb-6">
                             <li className="flex items-start gap-3">
-                                <span className="text-accent mt-1">✓</span>
-                                <span className="text-[var(--text-secondary)]"><strong>Preserve deleted content:</strong> Capture posts before they vanish.</span>
+                                <span className="text-accent font-bold mt-0.5">+</span>
+                                <span className="text-[var(--text-secondary)]"><strong>Preserve before deletion:</strong> Paste the X link and lock down text, metadata, and media immediately.</span>
                             </li>
                             <li className="flex items-start gap-3">
-                                <span className="text-accent mt-1">✓</span>
-                                <span className="text-[var(--text-secondary)]"><strong>Provable integrity:</strong> Blockchain anchoring proves the evidence wasn't faked.</span>
+                                <span className="text-accent font-bold mt-0.5">+</span>
+                                <span className="text-[var(--text-secondary)]"><strong>Verifiable integrity:</strong> SHA-256 hashing and blockchain anchoring prove the captured post was not altered.</span>
                             </li>
                         </ul>
                         <Link to="/login" className="text-accent font-bold hover:underline">Start Preserving Evidence &rarr;</Link>
                     </div>
                     <div className="bg-[var(--bg-secondary)] p-8 rounded-xl border border-[var(--border-color)]">
-                        <h3 className="text-lg font-bold mb-4 font-heading">Scenario: Cyberstalking</h3>
+                        <h3 className="text-lg font-bold mb-4 font-heading">Scenario: Online Defamation &amp; Cyberstalking</h3>
                         <p className="text-base text-[var(--text-secondary)] italic mb-4">
-                            "An anonymous account is posting private photos. Reporting to the platform takes days, and posts are deleted before I can document them."
+                            "An account is publishing defamatory claims and edited flyers about my business, then deleting posts hours later before I can document them."
                         </p>
-                        <div className="bg-[var(--bg-color)] p-4 rounded text-xs border border-[var(--border-color)]">
+                        <div className="bg-[var(--bg-color)] p-4 rounded text-xs border border-[var(--border-color)] leading-relaxed">
                             <strong>ChainForensix Solution:</strong><br />
-                            Instant capture of the profile and posts. The generated report includes server timestamps and media metadata, creating a solid package for law enforcement.
+                            Immediate capture of the post and attached image text via English/Swahili OCR, bundled into a timestamped PDF dossier ready for your advocate or police report.
                         </div>
                     </div>
                 </section>
 
-                {/* Legal Counsel */}
-                <section className="mb-24 grid md:grid-cols-2 gap-12 items-center md:flex-row-reverse">
+                <section className="mb-24 grid md:grid-cols-2 gap-12 items-center">
                     <div className="md:order-2">
                         <div className="flex items-center gap-3 mb-4">
                             <span className="bg-accent/10 p-2 rounded text-accent">
@@ -76,33 +73,32 @@ const UseCasesPage = () => {
                             <h2 className="text-3xl font-heading font-bold text-[var(--text-primary)]">Legal Counsel</h2>
                         </div>
                         <p className="text-[var(--text-secondary)] mb-6 leading-relaxed">
-                            Attorneys require evidence that withstands scrutiny. simple screenshots are easily challenged in court as "doctored" or "fake".
+                            Advocates require electronic evidence that withstands cross-examination. Simple screenshots are routinely challenged in court as doctored or out of context.
                         </p>
                         <ul className="space-y-3 mb-6">
                             <li className="flex items-start gap-3">
-                                <span className="text-accent mt-1">✓</span>
-                                <span className="text-[var(--text-secondary)]"><strong>Chain of Custody:</strong> Verification from capture to storage.</span>
+                                <span className="text-accent font-bold mt-0.5">+</span>
+                                <span className="text-[var(--text-secondary)]"><strong>Chain of Custody:</strong> Cryptographically chained audit logs from initial capture to PDF export.</span>
                             </li>
                             <li className="flex items-start gap-3">
-                                <span className="text-accent mt-1">✓</span>
-                                <span className="text-[var(--text-secondary)]"><strong>Metadata Analysis:</strong> Establish timeline and origin.</span>
+                                <span className="text-accent font-bold mt-0.5">+</span>
+                                <span className="text-[var(--text-secondary)]"><strong>Client-Funded Mainnet Proof:</strong> Request production mainnet anchoring per case for high-stakes litigation.</span>
                             </li>
                         </ul>
-                        <Link to="/methodology" className="text-accent font-bold hover:underline">Review Methodology &rarr;</Link>
+                        <Link to="/pricing#inquiry" className="text-accent font-bold hover:underline">Request a Certified Dossier &rarr;</Link>
                     </div>
                     <div className="md:order-1 bg-[var(--bg-secondary)] p-8 rounded-xl border border-[var(--border-color)]">
-                        <h3 className="text-lg font-bold mb-4 font-heading">Scenario: Defamation Lawsuit</h3>
+                        <h3 className="text-lg font-bold mb-4 font-heading">Scenario: Defamation Litigation</h3>
                         <p className="text-base text-[var(--text-secondary)] italic mb-4">
-                            "The opposing counsel argues that the screenshots provided by the plaintiff were fabricated in Photoshop."
+                            "Opposing counsel argues that the plaintiff's social media screenshots were fabricated or edited after the fact."
                         </p>
-                        <div className="bg-[var(--bg-color)] p-4 rounded text-xs border border-[var(--border-color)]">
+                        <div className="bg-[var(--bg-color)] p-4 rounded text-xs border border-[var(--border-color)] leading-relaxed">
                             <strong>ChainForensix Solution:</strong><br />
-                            Verify the transaction hash on the Ethereum blockchain. The hash matches the data payload exactly, proving the evidence existed in that state at the time of capture.
+                            Independent verification of the evidence hash against the blockchain transaction record proves the exact payload existed at the recorded UTC timestamp.
                         </div>
                     </div>
                 </section>
 
-                {/* OSINT / Investigators */}
                 <section className="grid md:grid-cols-2 gap-12 items-center">
                     <div>
                         <div className="flex items-center gap-3 mb-4">
@@ -111,34 +107,34 @@ const UseCasesPage = () => {
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                 </svg>
                             </span>
-                            <h2 className="text-3xl font-heading font-bold text-[var(--text-primary)]">OSINT Investigators</h2>
+                            <h2 className="text-3xl font-heading font-bold text-[var(--text-primary)]">NGOs, Media &amp; OSINT Teams</h2>
                         </div>
                         <p className="text-[var(--text-secondary)] mb-6 leading-relaxed">
-                            Open Source Intelligence requires processing vast amounts of data while maintaining rigorous verification standards.
+                            Civic-tech organizations, election monitors, and investigative newsrooms track hate speech and coordinated disinformation across multilingual posts and images.
                         </p>
                         <ul className="space-y-3 mb-6">
                             <li className="flex items-start gap-3">
-                                <span className="text-accent mt-1">✓</span>
-                                <span className="text-[var(--text-secondary)]"><strong>High-Velocity Extraction:</strong> Rapid data collection.</span>
+                                <span className="text-accent font-bold mt-0.5">+</span>
+                                <span className="text-[var(--text-secondary)]"><strong>NCIC &amp; Multilingual Triage:</strong> Flag hate speech in English, Swahili, and Kenyan political discourse at speed.</span>
                             </li>
                             <li className="flex items-start gap-3">
-                                <span className="text-accent mt-1">✓</span>
-                                <span className="text-[var(--text-secondary)]"><strong>JSON-Source Access:</strong> Full raw data access for deeper analysis.</span>
+                                <span className="text-accent font-bold mt-0.5">+</span>
+                                <span className="text-[var(--text-secondary)]"><strong>Institutional Deployment:</strong> License ChainForensix for your newsroom, monitoring desk, or civil society program.</span>
                             </li>
                         </ul>
+                        <Link to="/pricing#licensing" className="text-accent font-bold hover:underline">Explore Institutional Licensing &rarr;</Link>
                     </div>
                     <div className="bg-[var(--bg-secondary)] p-8 rounded-xl border border-[var(--border-color)]">
-                        <h3 className="text-lg font-bold mb-4 font-heading">Scenario: Disinformation Network</h3>
+                        <h3 className="text-lg font-bold mb-4 font-heading">Scenario: Election Hate Speech Monitoring</h3>
                         <p className="text-base text-[var(--text-secondary)] italic mb-4">
-                            "Tracking a coordinated bot network spreading false information across multiple accounts."
+                            "Coordinated accounts are spreading inciting slogans inside graphic posters across X during a sensitive election window."
                         </p>
-                        <div className="bg-[var(--bg-color)] p-4 rounded text-xs border border-[var(--border-color)]">
+                        <div className="bg-[var(--bg-color)] p-4 rounded text-xs border border-[var(--border-color)] leading-relaxed">
                             <strong>ChainForensix Solution:</strong><br />
-                            Batch analysis of posts to identify device ID patterns and temporal correlation between accounts, anchored securely for the final report.
+                            Keyword search, Swahili/English OCR extraction, NCIC lexicon flagging, and archived evidence exports ready for regulatory reporting.
                         </div>
                     </div>
                 </section>
-
             </main>
         </div>
     );

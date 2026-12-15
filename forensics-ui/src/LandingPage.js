@@ -3,47 +3,39 @@ import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 
 const LandingPage = () => {
-    const [hoveredPointSeeker, setHoveredPointSeeker] = useState(null);
-    const [hoveredPointInv, setHoveredPointInv] = useState(null);
+    const [activePointSeeker, setActivePointSeeker] = useState(0);
+    const [activePointInv, setActivePointInv] = useState(0);
     const [activeFact, setActiveFact] = useState(0);
     const [isFlipping, setIsFlipping] = useState(false);
 
-    // Educative 'Did You Know' Facts
-    const didYouKnowFacts = [
+    const forensicBriefs = [
         {
             id: 1,
-            category: "Cybersecurity",
-            title: "Human Error",
-            fact: "95% of cybersecurity breaches are caused by human error. Your 'password123' is the biggest vulnerability in your system.",
-            color: "from-red-600 to-rose-500"
+            category: 'AI Classification',
+            title: '48,000 Kenyan Tweets',
+            fact: 'Our fine-tuned Afro-XLMR transformer classifies Safe, Defamatory, and Hate Speech content with NCIC Act 2008 lexicon alignment for Kenyan legal contexts.',
+            color: 'from-blue-700 to-indigo-800'
         },
         {
             id: 2,
-            category: "Digital Forensics",
-            title: "Data Persistence",
-            fact: "Deleting a file just removes the reference. The raw binary data remains on the disk until overwritten, making it fully recoverable by forensic tools.",
-            color: "from-blue-600 to-cyan-500"
+            category: 'Visual Forensics',
+            title: 'English & Swahili OCR',
+            fact: 'Harassment and hate speech frequently hide inside screenshots and memes. EasyOCR extracts text from attached images in English and Swahili for combined analysis.',
+            color: 'from-slate-800 to-blue-900'
         },
         {
             id: 3,
-            category: "Blockchain",
-            title: "Immutable History",
-            fact: "Blockchain isn't just for crypto. It's a timestamp server. Once data is hashed and anchored, it becomes mathematically impossible to alter its history.",
-            color: "from-amber-500 to-orange-600"
+            category: 'Audit Integrity',
+            title: 'Hash-Chained Logs',
+            fact: 'Every fetch, anchor, retrieval, and report export is written to a SHA-256 hash-chained audit trail with AES encryption at rest for sensitive evidence fields.',
+            color: 'from-emerald-700 to-teal-800'
         },
         {
             id: 4,
-            category: "Artificial Intelligence",
-            title: "Deepfake Risk",
-            fact: "AI can now clone your voice from a 3-second audio clip. Deepfakes are the new frontier of identity theft and disinformation campaigns.",
-            color: "from-purple-600 to-indigo-600"
-        },
-        {
-            id: 5,
-            category: "Digital Footprint",
-            title: "Permanent Shadow",
-            fact: "Every 'Like', 'Share', and Wi-Fi connection creates a permanent digital shadow. The average user generates ~1.7MB of data every second.",
-            color: "from-emerald-500 to-teal-600"
+            category: 'Blockchain Proof',
+            title: 'Sandbox to Mainnet',
+            fact: 'Test freely on our Ethereum Sepolia Community Sandbox, or request Client-Funded Mainnet anchoring on Polygon/Base for permanent court-ready proof.',
+            color: 'from-amber-600 to-orange-700'
         }
     ];
 
@@ -51,9 +43,9 @@ const LandingPage = () => {
         if (isFlipping) return;
         setIsFlipping(true);
         setTimeout(() => {
-            setActiveFact((prev) => (prev + 1) % didYouKnowFacts.length);
+            setActiveFact((prev) => (prev + 1) % forensicBriefs.length);
             setIsFlipping(false);
-        }, 300); // Wait for half the animation to switch content
+        }, 250);
     };
 
     useEffect(() => {
@@ -63,7 +55,7 @@ const LandingPage = () => {
         };
 
         const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
+            entries.forEach((entry) => {
                 if (entry.isIntersecting) {
                     entry.target.classList.add('active');
                 }
@@ -71,63 +63,77 @@ const LandingPage = () => {
         }, observerOptions);
 
         const revealElements = document.querySelectorAll('.reveal');
-        revealElements.forEach(el => observer.observe(el));
+        revealElements.forEach((el) => observer.observe(el));
 
         return () => observer.disconnect();
     }, []);
 
-    const partners = [
-        "International Digital Justice League", "Blockchain Verification Standard", "Global Cyber Ethics Board", "Forensic Data Alliance"
+    const technicalPillars = [
+        'Afro-XLMR Trained on 48k Kenyan Posts',
+        'NCIC Act 2008 Lexicon Alignment',
+        'English & Swahili Image OCR',
+        'SHA-256 Hash-Chained Audit Trail',
+        'Court-Ready PDF Dossiers'
     ];
 
     return (
         <div className="bg-[var(--bg-color)] text-[var(--text-primary)] min-h-screen font-sans">
-            <SEO />
-            {/* Hero Section (New Consultancy Design) */}
-            <header className="relative py-24 lg:py-32 px-6 overflow-hidden bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
-                <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-16 items-center relative z-10">
-                    <div className="reveal">
-                        <span className="text-accent font-bold tracking-widest uppercase text-sm mb-4 block">
-                            Forensic Excellence
+            <SEO
+                title="Forensic X Post Evidence & AI Defamation Audit"
+                description="Preserve X (Twitter) posts before deletion with Afro-XLMR defamation and NCIC hate speech classification, English and Swahili OCR, court-ready PDF dossiers, and blockchain anchoring."
+                canonical="https://chainforensix.com/"
+            />
+
+            <header className="relative py-20 lg:py-28 px-6 overflow-hidden bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
+                <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-14 items-center relative z-10">
+                    <div className="reveal active">
+                        <span className="inline-block px-3 py-1 rounded-full bg-accent/10 text-accent font-bold tracking-widest uppercase text-xs mb-5">
+                            Digital Evidence &amp; Legal Forensics
                         </span>
-                        <h1 className="text-5xl lg:text-7xl font-bold mb-6 leading-tight font-heading text-[var(--text-primary)]">
-                            Securing Digital Truth <br />
-                            <span className="italic font-serif text-[var(--text-secondary)]">in a Volatile World.</span>
+                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6 leading-tight font-heading text-[var(--text-primary)]">
+                            Preserve X Posts as <br />
+                            <span className="italic font-serif text-accent">Verifiable Digital Evidence.</span>
                         </h1>
-                        <p className="text-xl text-[var(--text-secondary)] mb-8 leading-relaxed max-w-xl">
-                            The premier consultancy for <strong>high-velocity X post extraction</strong> and <strong>blockchain-anchored evidence</strong>. We provide the immutable proof legal professionals require.
+                        <p className="text-lg text-[var(--text-secondary)] mb-8 leading-relaxed max-w-xl">
+                            Capture volatile X posts before deletion. Built with <strong>Afro-XLMR defamation and hate speech AI</strong>, <strong>English &amp; Swahili image OCR</strong>, <strong>court-ready PDF dossiers</strong>, and <strong>blockchain proof-of-existence</strong>.
                         </p>
                         <div className="flex flex-col sm:flex-row gap-4">
                             <Link to="/login" className="btn-primary text-center">
-                                Access Client Portal
+                                Start Free Analysis
                             </Link>
-                            <a href="mailto:briannjoki619@gmail.com" className="px-8 py-3 border border-[var(--border-color)] rounded text-[var(--text-primary)] font-semibold hover:bg-[var(--bg-color)] transition-colors text-center">
-                                Request Consultation
-                            </a>
+                            <Link to="/pricing" className="px-7 py-3 border border-[var(--border-color)] rounded text-[var(--text-primary)] font-semibold hover:border-accent hover:text-accent bg-white transition-colors text-center">
+                                Mainnet Dossiers &amp; Licensing
+                            </Link>
                         </div>
+                        <p className="text-xs text-[var(--text-secondary)] mt-5">
+                            Free Community Sandbox on Sepolia testnet. Client-funded Mainnet anchoring and institutional licensing available on demand.
+                        </p>
                     </div>
 
-                    {/* Abstract Professional Graphic (New Consultancy Design) */}
-                    <div className="reveal relative hidden lg:block" style={{ transitionDelay: '0.2s' }}>
+                    <div className="reveal active relative hidden lg:block">
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-4 pt-12">
-                                <div className="bg-white p-6 rounded shadow-soft border border-gray-100">
-                                    <h3 className="font-bold text-lg mb-1 text-[var(--text-primary)]">Admissible Evidence</h3>
-                                    <p className="text-sm text-gray-500">Standardized JSON & PDF exports ready for court.</p>
+                            <div className="space-y-4 pt-10">
+                                <div className="bg-white p-6 rounded-lg shadow-soft border border-gray-200">
+                                    <span className="text-xs font-bold uppercase tracking-widest text-accent">NLP Engine</span>
+                                    <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">Afro-XLMR + NCIC</h3>
+                                    <p className="text-sm text-[var(--text-secondary)]">Trained on 48,000 Kenyan posts to triage Safe, Defamatory, and Hate Speech content.</p>
                                 </div>
-                                <div className="bg-white p-6 rounded shadow-soft border border-gray-100">
-                                    <h3 className="font-bold text-lg mb-1 text-[var(--text-primary)]">Blockchain Anchors</h3>
-                                    <p className="text-sm text-gray-500">Immutable proof-of-existence on Ethereum.</p>
+                                <div className="bg-white p-6 rounded-lg shadow-soft border border-gray-200">
+                                    <span className="text-xs font-bold uppercase tracking-widest text-accent">Visual Analysis</span>
+                                    <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">English &amp; Swahili OCR</h3>
+                                    <p className="text-sm text-[var(--text-secondary)]">Extracts hidden text from attached screenshots, flyers, and memes automatically.</p>
                                 </div>
                             </div>
                             <div className="space-y-4">
-                                <div className="bg-white p-6 rounded shadow-soft border border-gray-100">
-                                    <h3 className="font-bold text-lg mb-1 text-[var(--text-primary)]">Forensic Crawl</h3>
-                                    <p className="text-sm text-gray-500">Capture full metadata & server headers.</p>
+                                <div className="bg-white p-6 rounded-lg shadow-soft border border-gray-200">
+                                    <span className="text-xs font-bold uppercase tracking-widest text-accent">Court Export</span>
+                                    <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">PDF Forensic Dossiers</h3>
+                                    <p className="text-sm text-[var(--text-secondary)]">Structured reports with UTC timestamps, engagement metadata, charts, and verification hashes.</p>
                                 </div>
-                                <div className="bg-accent p-6 rounded shadow-md text-white">
-                                    <h3 className="font-bold text-2xl mb-1">99.9%</h3>
-                                    <p className="text-sm opacity-90">Success rate in data recovery.</p>
+                                <div className="bg-accent p-6 rounded-lg shadow-md text-white">
+                                    <span className="text-xs font-bold uppercase tracking-widest opacity-80">Chain of Custody</span>
+                                    <h3 className="font-bold text-2xl mt-1 mb-1">Tamper-Evident</h3>
+                                    <p className="text-sm opacity-95">AES encryption at rest, SHA-256 chained audit logs, and on-chain hash anchoring.</p>
                                 </div>
                             </div>
                         </div>
@@ -135,289 +141,286 @@ const LandingPage = () => {
                 </div>
             </header>
 
-            {/* Trusted By Strip (New Consultancy Design) */}
-            <div className="border-b border-[var(--border-color)] bg-white py-8">
-                <div className="max-w-7xl mx-auto px-6 flex flex-wrap justify-center gap-12 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
-                    {partners.map((p, i) => (
-                        <span key={i} className="font-heading font-bold text-lg uppercase tracking-widest">{p}</span>
+            <div className="border-b border-[var(--border-color)] bg-white py-6">
+                <div className="max-w-7xl mx-auto px-6 flex flex-wrap justify-center gap-x-10 gap-y-3 text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+                    {technicalPillars.map((pillar, i) => (
+                        <span key={i} className="flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-accent"></span>
+                            {pillar}
+                        </span>
                     ))}
                 </div>
             </div>
 
             <main>
-                {/* Introduction / About (New Consultancy Design) */}
-                <section className="py-24 px-6 bg-slate-50">
+                <section className="py-20 px-6 bg-slate-50">
                     <div className="max-w-4xl mx-auto text-center reveal">
-                        <span className="text-accent font-bold tracking-widest uppercase text-xs mb-4 block">Our Philosophy</span>
+                        <span className="text-accent font-bold tracking-widest uppercase text-xs mb-4 block">Why Screenshots Fail in Court</span>
                         <h2 className="text-3xl lg:text-5xl font-heading font-bold mb-8 text-[var(--text-primary)]">
-                            From Digital Chaos to <span className="text-accent">Legal Certainty</span>.
+                            From Volatile Posts to <span className="text-accent">Defensible Evidence</span>.
                         </h2>
-                        <div className="prose prose-lg mx-auto text-[var(--text-secondary)] leading-relaxed">
+                        <div className="text-lg text-[var(--text-secondary)] leading-relaxed space-y-5">
                             <p>
-                                In today's digital landscape, a tweet can be deleted in seconds, but the damage it causes can last a lifetime. Traditional screenshots are easily fabricated and often inadmissible in court.
+                                A defamatory post or coordinated harassment campaign can be deleted in seconds, while plain browser screenshots are routinely challenged in court as edited or incomplete.
                             </p>
-                            <p className="mt-6">
-                                <strong>ChainForensix</strong> bridges the gap between social media volatility and legal rigor. We don't just "save" posts; we cryptographically anchor them to the blockchain, creating a permanent, unalterable record of truth that stands up to the highest levels of scrutiny.
+                            <p>
+                                <strong>ChainForensix</strong> captures structured post payloads, runs dual text-and-image AI analysis tuned for East African and international speech, logs every action in a hash-chained audit trail, and anchors cryptographic proof on-chain.
                             </p>
                         </div>
                     </div>
                 </section>
 
-                {/* RESTORED INTERACTIVE SECTION: Justice Seekers vs Professionals */}
-                <section className="py-24 px-6 bg-[var(--bg-secondary)] border-y border-[var(--border-color)] relative overflow-hidden">
+                <section className="py-20 px-6 bg-[var(--bg-secondary)] border-y border-[var(--border-color)] relative overflow-hidden">
                     <div className="max-w-7xl mx-auto">
-                        <div className="text-center mb-16 reveal">
-                            <h2 className="text-3xl font-heading font-bold mb-4">Who We Empower</h2>
-                            <p className="text-[var(--text-secondary)]">Tailored solutions for every stakeholder in the pursuit of truth.</p>
+                        <div className="text-center mb-14 reveal">
+                            <h2 className="text-3xl font-heading font-bold mb-4">Who ChainForensix Serves</h2>
+                            <p className="text-[var(--text-secondary)]">Click any capability below to inspect how it protects your case or investigation.</p>
                         </div>
                         <div className="grid lg:grid-cols-2 gap-8">
-                            {/* Justice Seekers Card */}
-                            <article className="glass-card p-10 rounded-2xl reveal group transition-all duration-500 hover:border-[var(--accent-primary)]/50 bg-white">
-                                <h3 className="text-2xl font-black mb-4 text-[var(--text-primary)] uppercase tracking-tighter">FOR JUSTICE SEEKERS</h3>
+                            <article className="glass-card p-8 sm:p-10 rounded-2xl reveal bg-white border border-[var(--border-color)]">
+                                <h3 className="text-2xl font-black mb-4 text-[var(--text-primary)] uppercase tracking-tight">For Victims &amp; Legal Counsel</h3>
                                 <p className="text-[var(--text-secondary)] text-base mb-8 leading-relaxed">
-                                    Empowerment through evidence. If you've been targeted by defamatory X posts or online harassment, our tool provides the technical proof to protect your reputation.
+                                    Preserve online defamation, cyberstalking, and hate speech before accounts go private or delete posts.
                                 </p>
                                 <div className="space-y-4 mb-10">
                                     {[
-                                        { title: "Metadata capture", desc: "We capture the 'digital fingerprint' of every X post, including hidden headers and timestamps, ensuring the evidence is complete." },
-                                        { title: "Harm categorization", desc: "Our smart AI automatically analyzes the harm caused by malicious X posts to help you build a strong legal case." },
-                                        { title: "Proof of existence", desc: "Evidence from X (Twitter) is locked in a digital vault, proving exactly when it was captured before it can be deleted." },
-                                        { title: "Defamation Dossiers", desc: "We generate comprehensive reports specifically designed for X (Twitter) defamation cases." }
+                                        { title: 'One-Paste URL Capture', desc: 'Paste any X status URL or Post ID to capture full post text, timestamps, author metadata, media URLs, and engagement figures.' },
+                                        { title: 'Swahili & English OCR', desc: 'Automatically extracts text embedded inside screenshots and images so abuse hidden in visual attachments is never missed.' },
+                                        { title: 'Defamation & NCIC Triage', desc: 'AI flags Safe, Defamatory, or Hate Speech content with probability scores and extracted forensic markers.' },
+                                        { title: 'Court-Ready PDF Dossiers', desc: 'Export structured PDF reports with investigator attribution, charts, and blockchain verification hashes.' }
                                     ].map((item, i) => (
-                                        <div
+                                        <button
                                             key={i}
-                                            className="cursor-pointer"
-                                            onMouseEnter={() => setHoveredPointSeeker(i)}
-                                            onMouseLeave={() => setHoveredPointSeeker(null)}
+                                            type="button"
+                                            className="w-full text-left cursor-pointer block"
+                                            onClick={() => setActivePointSeeker(i)}
+                                            onMouseEnter={() => setActivePointSeeker(i)}
                                         >
                                             <div className="flex gap-3 items-center mb-1">
-                                                <div className={`w-2 h-2 rounded-full transition-all duration-300 ${hoveredPointSeeker === i ? 'bg-[var(--accent-primary)] scale-125' : 'bg-gray-300'}`}></div>
-                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${hoveredPointSeeker === i ? 'text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
+                                                <div className={`w-2 h-2 rounded-full transition-all duration-300 ${activePointSeeker === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
+                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointSeeker === i ? 'text-accent' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
                                             </div>
-                                            <div className={`overflow-hidden transition-all duration-500 ease-in-out ${hoveredPointSeeker === i ? 'max-h-24 opacity-100 mt-2' : 'max-h-0 opacity-0'}`}>
+                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointSeeker === i ? 'max-h-28 opacity-100 mt-2' : 'max-h-0 opacity-0'}`}>
                                                 <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
                                                     {item.desc}
                                                 </p>
                                             </div>
-                                        </div>
+                                        </button>
                                     ))}
                                 </div>
-                                <Link to="/login" className="inline-block text-[var(--accent-primary)] font-bold border-b border-[var(--accent-primary)]/30 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-sm">
-                                    Start Your Case &rarr;
-                                </Link>
+                                <div className="flex flex-wrap gap-6 items-center">
+                                    <Link to="/login" className="inline-block text-accent font-bold border-b border-accent/40 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-sm">
+                                        Start Free Capture &rarr;
+                                    </Link>
+                                    <Link to="/pricing#inquiry" className="inline-block text-[var(--text-secondary)] font-semibold hover:text-accent transition-colors text-sm">
+                                        Request Done-For-You Dossier
+                                    </Link>
+                                </div>
                             </article>
 
-                            {/* Professionals Card */}
-                            <article className="glass-card p-10 rounded-2xl reveal group transition-all duration-500 hover:border-gray-500/50 bg-white" style={{ transitionDelay: '0.2s' }}>
-                                <h3 className="text-2xl font-black mb-4 text-[var(--text-primary)] uppercase tracking-tighter">FOR INVESTIGATORS</h3>
+                            <article className="glass-card p-8 sm:p-10 rounded-2xl reveal bg-white border border-[var(--border-color)]">
+                                <h3 className="text-2xl font-black mb-4 text-[var(--text-primary)] uppercase tracking-tight">For NGOs, Media &amp; Investigators</h3>
                                 <p className="text-[var(--text-secondary)] text-base mb-8 leading-relaxed">
-                                    Professional X forensics. Anchor your investigation results into an immutable ledger for verified chain-of-custody.
+                                    Monitor hate speech, election disinformation, and coordinated harassment with verifiable chain-of-custody.
                                 </p>
                                 <div className="space-y-4 mb-10">
                                     {[
-                                        { title: "High-velocity X extraction", desc: "Advanced scraping protocols for capturing thousands of X posts while maintaining forensic integrity." },
-                                        { title: "Automated defamation audits", desc: "ML-driven analysis using legal-grade NLP models to identify and score defamatory content in X (Twitter) threads." },
-                                        { title: "Immutable blockchain logs", desc: "Cryptographic anchoring of X post hashes onto the blockchain for a verifiable chain-of-custody." },
-                                        { title: "Forensic JSON/PDF Export", desc: "Standardized data exports integrated with cryptographic signatures for X (Twitter) investigations." }
+                                        { title: 'Keyword Discovery & Capture', desc: 'Search recent matching X posts directly inside the workspace without needing exact post URLs beforehand.' },
+                                        { title: 'Encrypted Evidence Vault', desc: 'Sensitive evidence fields are encrypted at rest with AES and accessed only by authorized investigators.' },
+                                        { title: 'Tamper-Evident Audit Chain', desc: 'Every platform event is chained via SHA-256 hashes so any historical alteration breaks integrity immediately.' },
+                                        { title: 'White-Label & Acquisition Ready', desc: 'Deploy ChainForensix on your institution infrastructure, fund dedicated mainnet anchoring, or license the full codebase.' }
                                     ].map((item, i) => (
-                                        <div
+                                        <button
                                             key={i}
-                                            className="cursor-pointer"
-                                            onMouseEnter={() => setHoveredPointInv(i)}
-                                            onMouseLeave={() => setHoveredPointInv(null)}
+                                            type="button"
+                                            className="w-full text-left cursor-pointer block"
+                                            onClick={() => setActivePointInv(i)}
+                                            onMouseEnter={() => setActivePointInv(i)}
                                         >
                                             <div className="flex gap-3 items-center mb-1">
-                                                <div className={`w-2 h-2 rounded-full transition-all duration-300 ${hoveredPointInv === i ? 'bg-[var(--accent-primary)] scale-125' : 'bg-gray-300'}`}></div>
-                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${hoveredPointInv === i ? 'text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
+                                                <div className={`w-2 h-2 rounded-full transition-all duration-300 ${activePointInv === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
+                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointInv === i ? 'text-accent' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
                                             </div>
-                                            <div className={`overflow-hidden transition-all duration-500 ease-in-out ${hoveredPointInv === i ? 'max-h-24 opacity-100 mt-2' : 'max-h-0 opacity-0'}`}>
+                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointInv === i ? 'max-h-28 opacity-100 mt-2' : 'max-h-0 opacity-0'}`}>
                                                 <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
                                                     {item.desc}
                                                 </p>
                                             </div>
-                                        </div>
+                                        </button>
                                     ))}
                                 </div>
-                                <Link to="/docs" className="inline-block text-[var(--accent-primary)] font-bold border-b border-[var(--accent-primary)]/30 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-sm">
-                                    Analyst Console &rarr;
-                                </Link>
+                                <div className="flex flex-wrap gap-6 items-center">
+                                    <Link to="/pricing#licensing" className="inline-block text-accent font-bold border-b border-accent/40 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-sm">
+                                        Institutional Licensing &rarr;
+                                    </Link>
+                                    <Link to="/docs" className="inline-block text-[var(--text-secondary)] font-semibold hover:text-accent transition-colors text-sm">
+                                        Read Technical Docs
+                                    </Link>
+                                </div>
                             </article>
                         </div>
                     </div>
                 </section>
 
-                {/* Services Grid (New Consultancy Design) */}
-                <section className="py-24 px-6 bg-slate-50">
+                <section className="py-20 px-6 bg-slate-50">
                     <div className="max-w-7xl mx-auto">
-                        <div className="text-center mb-16 reveal">
-                            <h2 className="text-3xl font-heading font-bold">Our Expertise</h2>
-                            <p className="text-[var(--text-secondary)] mt-4">Comprehensive digital forensic solutions.</p>
+                        <div className="text-center mb-14 reveal">
+                            <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Transparent Model</span>
+                            <h2 className="text-3xl font-heading font-bold">How ChainForensix Operates Today</h2>
+                            <p className="text-[var(--text-secondary)] mt-3 max-w-2xl mx-auto">
+                                Built as an independent forensic startup in Kenya. We keep self-serve testing free while offering paid mainnet upgrades, institutional licensing, and community sponsorship.
+                            </p>
                         </div>
 
                         <div className="grid md:grid-cols-3 gap-8">
                             {[
                                 {
-                                    title: "Forensic Extraction",
-                                    desc: "High-velocity scraping of X posts, capturing raw JSON payloads, media, and server headers invisible to the naked eye."
+                                    tag: 'Free Sandbox',
+                                    title: 'Community Testnet Access',
+                                    desc: 'Try full X post capture, Afro-XLMR classification, English/Swahili OCR, and Sepolia testnet anchoring at no cost to verify our workflow.',
+                                    ctaLabel: 'Launch Free Tool',
+                                    ctaTo: '/login'
                                 },
                                 {
-                                    title: "Defamation Audit",
-                                    desc: "AI-driven analysis to identify, categorize, and score content for potential defamation, hate speech, and harassment."
+                                    tag: 'Pay-Per-Case',
+                                    title: 'Client-Funded Mainnet Dossier',
+                                    desc: 'Need permanent mainnet anchoring and a court-ready PDF dossier for active litigation? Request on-demand mainnet anchoring funded per case.',
+                                    ctaLabel: 'Request Mainnet Dossier',
+                                    ctaTo: '/pricing#inquiry'
                                 },
                                 {
-                                    title: "Chain of Custody",
-                                    desc: "Every piece of evidence is hashed (SHA-256) and anchored to the blockchain, ensuring it has never been tampered with."
+                                    tag: 'Partners & Sponsors',
+                                    title: 'License, Acquire, or Sponsor',
+                                    desc: 'Law firms, NGOs, and civic-tech funders can license the platform, acquire the full system, or sponsor our public mainnet migration.',
+                                    ctaLabel: 'Explore Options',
+                                    ctaTo: '/pricing#sponsor'
                                 }
-                            ].map((service, i) => (
-                                <div key={i} className="card-base bg-white shadow-sm hover:shadow-md hover:transform hover:-translate-y-1 transition-all duration-300 reveal" style={{ transitionDelay: `${i * 0.1}s` }}>
-                                    <div className="w-12 h-1 bg-[var(--accent-primary)] mb-6"></div>
-                                    <h3 className="text-xl font-bold mb-3 font-heading text-[var(--text-primary)]">{service.title}</h3>
-                                    <p className="text-[var(--text-secondary)] leading-relaxed text-sm">
-                                        {service.desc}
-                                    </p>
+                            ].map((item, i) => (
+                                <div key={i} className="card-base bg-white shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 reveal flex flex-col justify-between">
+                                    <div>
+                                        <span className="text-xs font-bold uppercase tracking-widest text-accent">{item.tag}</span>
+                                        <div className="w-10 h-1 bg-accent mt-2 mb-5"></div>
+                                        <h3 className="text-xl font-bold mb-3 font-heading text-[var(--text-primary)]">{item.title}</h3>
+                                        <p className="text-[var(--text-secondary)] leading-relaxed text-sm mb-6">
+                                            {item.desc}
+                                        </p>
+                                    </div>
+                                    <Link to={item.ctaTo} className="text-sm font-bold text-accent hover:underline uppercase tracking-wider">
+                                        {item.ctaLabel} &rarr;
+                                    </Link>
                                 </div>
                             ))}
                         </div>
                     </div>
                 </section>
 
-                {/* Meet the Founder Section */}
-                <section className="py-24 px-6 bg-white border-y border-[var(--border-color)] overflow-hidden relative">
-                    <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-16 items-center">
+                <section className="py-20 px-6 bg-white border-y border-[var(--border-color)] overflow-hidden relative">
+                    <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-14 items-center">
                         <div className="reveal order-2 lg:order-1 relative">
-                            <div className="absolute -top-10 -left-10 w-40 h-40 bg-[var(--accent-primary)] opacity-10 rounded-full blur-3xl"></div>
-                            <div className="relative z-10">
-                                <span className="text-[var(--accent-primary)] font-bold tracking-widest uppercase text-xs mb-4 block">Leadership</span>
-                                <h2 className="text-4xl font-heading font-bold mb-6 text-[var(--text-primary)]">
-                                    Built by Experts, <br />
-                                    <span className="text-[var(--text-secondary)] italic font-serif">Driven by Justice.</span>
-                                </h2>
-                                <div className="space-y-6 text-[var(--text-secondary)] leading-relaxed text-sm lg:text-base">
-                                    <p>
-                                        I am a technology security and digital forensics consultant specializing in blockchain-secured digital evidence, social media forensics, and cybersecurity advisory. My work focuses on helping individuals and SMEs investigate digital incidents, manage technology risk, and preserve volatile digital evidence in a legally defensible manner within Kenya’s rapidly evolving digital landscape.
-                                    </p>
-                                    <p>
-                                        As the developer of ChainForensix, I built this platform to integrate real-time social media data capture, cryptographic integrity verification, and immutable blockchain storage. It demonstrates a strong application of secure system design and evidence-driven workflows suitable for legal contexts.
-                                    </p>
-                                    <p>
-                                        I have worked with the Internal Audit Sector, Nairobi City County Government, contributing to IT security audits, compliance reviews, document analysis, and risk management activities within a regulated public-sector environment. This engagement strengthened my understanding of governance frameworks, access controls, and operational risk in large-scale information systems.
-                                    </p>
-                                    <p>
-                                        My expertise spans digital evidence acquisition, system and network forensics, Linux-based environments, and blockchain applications for forensic preservation, supported by established investigative tools and sound forensic methodologies. I emphasize clarity, ethical practice, and defensible technical findings that can be confidently relied upon by both technical and non-technical stakeholders.
-                                    </p>
-                                    <p className="italic font-medium text-[var(--text-primary)] border-l-4 border-[var(--accent-primary)] pl-4">
-                                        "My mission is to deliver reliable, methodical, and legally sound digital intelligence services that support justice, accountability, and informed decision-making across Kenya and the wider East African region."
-                                    </p>
-                                </div>
-                                <div>
-                                    <h4 className="text-xl font-bold text-[var(--text-primary)]">Brian Njoki</h4>
-                                    <p className="text-[var(--text-secondary)] text-sm uppercase tracking-widest mt-1">Founder & Lead Forensic Architect</p>
-                                </div>
-                                <div className="mt-8 flex gap-4">
-                                    <a href="https://x.com/BRAYO_44" target="_blank" rel="noopener noreferrer" className="p-2 rounded-full bg-slate-100 hover:bg-[var(--accent-primary)] hover:text-white transition-colors">
-                                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg>
-                                    </a>
-                                    <a href="https://github.com/BRAYOgith" target="_blank" rel="noopener noreferrer" className="p-2 rounded-full bg-slate-100 hover:bg-[var(--accent-primary)] hover:text-white transition-colors">
-                                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd"></path></svg>
-                                    </a>
-                                </div>
+                            <span className="text-accent font-bold tracking-widest uppercase text-xs mb-4 block">Founder &amp; Architecture</span>
+                            <h2 className="text-4xl font-heading font-bold mb-6 text-[var(--text-primary)]">
+                                Built for Accountability, <br />
+                                <span className="text-[var(--text-secondary)] italic font-serif">Engineered in Kenya.</span>
+                            </h2>
+                            <div className="space-y-5 text-[var(--text-secondary)] leading-relaxed text-sm lg:text-base">
+                                <p>
+                                    ChainForensix was engineered by <strong>Brian Njoki</strong>, a technology security and digital forensics consultant specializing in blockchain-secured digital evidence, social media forensics, and IT audit governance.
+                                </p>
+                                <p>
+                                    Drawing from public-sector IT security audit experience with the Internal Audit Sector at Nairobi City County Government, the platform combines practical legal workflows with rigorous access controls, field-level AES encryption, and tamper-evident logging.
+                                </p>
+                                <p className="italic font-medium text-[var(--text-primary)] border-l-4 border-accent pl-4">
+                                    "Our mission is to make legally defensible digital evidence accessible across Kenya, East Africa, and beyond—so online harm cannot simply be erased."
+                                </p>
+                            </div>
+                            <div className="mt-6">
+                                <h4 className="text-xl font-bold text-[var(--text-primary)]">Brian Njoki</h4>
+                                <p className="text-[var(--text-secondary)] text-xs uppercase tracking-widest mt-1">Founder &amp; Lead Forensic Architect</p>
+                            </div>
+                            <div className="mt-6 flex flex-wrap gap-3 items-center">
+                                <Link to="/pricing#inquiry" className="btn-primary text-xs">
+                                    Book Forensic Consultation
+                                </Link>
+                                <a href="https://x.com/BRAYO_44" target="_blank" rel="noopener noreferrer" aria-label="Founder X Profile" className="p-2.5 rounded-full bg-slate-100 hover:bg-accent hover:text-white transition-colors">
+                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg>
+                                </a>
+                                <a href="https://github.com/BRAYOgith" target="_blank" rel="noopener noreferrer" aria-label="Founder GitHub Profile" className="p-2.5 rounded-full bg-slate-100 hover:bg-accent hover:text-white transition-colors">
+                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd"></path></svg>
+                                </a>
                             </div>
                         </div>
+
                         <div className="order-1 lg:order-2 reveal">
-                            <div className="relative book-wrapper cursor-pointer group h-[500px]" onClick={handleNextFact}>
-                                {/* Back Page (Upcoming) */}
+                            <button
+                                type="button"
+                                className="relative book-wrapper cursor-pointer group h-[440px] w-full text-left"
+                                onClick={handleNextFact}
+                                aria-label="Next forensic architecture highlight"
+                            >
                                 <div className="absolute inset-0 transform translate-x-2 translate-y-2 rounded-xl bg-gray-100 border border-gray-200 shadow-md"></div>
                                 <div className="absolute inset-0 transform translate-x-1 translate-y-1 rounded-xl bg-gray-50 border border-gray-200 shadow-md"></div>
 
-                                {/* Active Page (Flipping) */}
-                                <div className={`book-card relative w-full h-full bg-slate-900 rounded-xl shadow-2xl overflow-hidden ${isFlipping ? 'animate-pulse opacity-80' : ''}`}>
-                                    {/* Background Gradient */}
-                                    <div className={`absolute inset-0 bg-gradient-to-br ${didYouKnowFacts[activeFact].color} opacity-90 transition-all duration-500`}></div>
+                                <div className={`book-card relative w-full h-full bg-slate-900 rounded-xl shadow-2xl overflow-hidden ${isFlipping ? 'opacity-80 scale-[0.99]' : ''}`}>
+                                    <div className={`absolute inset-0 bg-gradient-to-br ${forensicBriefs[activeFact].color} opacity-95 transition-all duration-500`}></div>
 
-                                    {/* Content */}
                                     <div className="relative z-10 h-full flex flex-col items-center justify-center p-8 text-center text-white">
-                                        <div className="mb-6 transform transition-transform duration-500 group-hover:scale-110">
-                                            <span className="text-7xl drop-shadow-lg">{didYouKnowFacts[activeFact].icon}</span>
-                                        </div>
-                                        <span className="inline-block bg-white/20 backdrop-blur-sm px-4 py-1 rounded-full text-xs font-bold tracking-widest uppercase mb-4 border border-white/10">
-                                            Did You Know?
+                                        <span className="inline-block bg-white/20 backdrop-blur-sm px-4 py-1 rounded-full text-xs font-bold tracking-widest uppercase mb-5 border border-white/15">
+                                            Architecture Highlight
                                         </span>
                                         <h3 className="text-3xl font-black font-heading mb-4 uppercase leading-tight">
-                                            {didYouKnowFacts[activeFact].title}
+                                            {forensicBriefs[activeFact].title}
                                         </h3>
                                         <div className="w-16 h-1 bg-white/50 mb-6 rounded-full"></div>
-                                        <p className="text-lg leading-relaxed font-medium opacity-95">
-                                            "{didYouKnowFacts[activeFact].fact}"
+                                        <p className="text-base sm:text-lg leading-relaxed font-medium opacity-95 max-w-md">
+                                            {forensicBriefs[activeFact].fact}
                                         </p>
-                                        <div className="mt-8 text-xs font-mono opacity-60">
-                                            {didYouKnowFacts[activeFact].category} * {activeFact + 1}/{didYouKnowFacts.length}
+                                        <div className="mt-8 text-xs font-mono opacity-75">
+                                            {forensicBriefs[activeFact].category} | {activeFact + 1} / {forensicBriefs.length}
                                         </div>
                                     </div>
-
-                                    {/* Shine/Glare Effect */}
-                                    <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/10 to-white/0 z-20 pointer-events-none mix-blend-overlay"></div>
                                 </div>
 
-                                {/* Click Hint */}
-                                <div className="absolute -bottom-10 w-full text-center">
-                                    <span className="text-xs text-[var(--text-secondary)] font-bold uppercase tracking-widest animate-bounce cursor-pointer flex items-center justify-center gap-2">
-                                        Tap to Flip <span className="text-xl">REFRESH</span>
+                                <div className="absolute -bottom-9 w-full text-center">
+                                    <span className="text-xs text-[var(--text-secondary)] font-bold uppercase tracking-widest inline-flex items-center gap-2">
+                                        Click Card for Next Highlight &rarr;
                                     </span>
                                 </div>
-                            </div>
+                            </button>
                         </div>
                     </div>
                 </section>
 
-                {/* Testimonials / Trust (New Consultancy Design) */}
-                <section className="py-24 px-6 bg-[var(--bg-secondary)] border-y border-[var(--border-color)]">
-                    <div className="max-w-4xl mx-auto text-center mb-12 reveal">
-                        <h2 className="text-3xl font-heading font-bold mb-4">Trusted by Industry Leaders</h2>
-                    </div>
-                    <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-8 reveal">
-                        <div className="bg-white p-8 rounded shadow-sm border border-gray-100">
-                            <div className="flex gap-1 text-yellow-500 mb-4">5/5 Stars</div>
-                            <p className="text-[var(--text-secondary)] italic mb-6 leading-relaxed">
-                                "In high-stakes defamation cases, the integrity of evidence is paramount. ChainForensix provides the only solution that gives us absolute confidence when presenting digital evidence in court."
-                            </p>
-                            <div className="flex items-center gap-4">
-                                <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center font-bold text-[var(--text-secondary)]">JD</div>
-                                <div>
-                                    <div className="font-bold text-[var(--text-primary)]">James Dalton</div>
-                                    <div className="text-xs text-[var(--text-secondary)] uppercase tracking-wider">Senior Privacy Attorney</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="bg-white p-8 rounded shadow-sm border border-gray-100">
-                            <div className="flex gap-1 text-yellow-500 mb-4">5/5 Stars</div>
-                            <p className="text-[var(--text-secondary)] italic mb-6 leading-relaxed">
-                                "The speed at which we can secure posts before they are deleted has changed how we approach online harassment investigations. An indispensable tool for modern forensics."
-                            </p>
-                            <div className="flex items-center gap-4">
-                                <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center font-bold text-[var(--text-secondary)]">AS</div>
-                                <div>
-                                    <div className="font-bold text-[var(--text-primary)]">Dr. Amanda Stevenson</div>
-                                    <div className="text-xs text-[var(--text-secondary)] uppercase tracking-wider">Independent Digital Investigator</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {/* Call to Action (New Consultancy Design) */}
-                <section className="py-24 px-6 bg-[var(--accent-primary)] text-white text-center">
-                    <div className="max-w-4xl mx-auto reveal">
-                        <h2 className="text-4xl font-heading font-bold mb-6">Ready to Secure Your Evidence?</h2>
-                        <p className="text-lg opacity-90 mb-10 max-w-2xl mx-auto">
-                            Don't let malicious actors erase the truth. Secure your digital proofs today with the industry standard in blockchain forensics.
+                <section className="py-20 px-6 bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
+                    <div className="max-w-5xl mx-auto text-center reveal">
+                        <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Mainnet Migration Campaign</span>
+                        <h2 className="text-3xl font-heading font-bold mb-4">Help Us Bring ChainForensix to Production Mainnet</h2>
+                        <p className="text-[var(--text-secondary)] max-w-2xl mx-auto mb-8 leading-relaxed">
+                            ChainForensix is currently bootstrapped. Every sponsorship, paid certified dossier, or institutional license directly funds permanent Layer-2 mainnet deployment, higher X API limits, and free protection for victims of online abuse.
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-6 justify-center">
-                            <Link to="/login" className="bg-white text-[var(--accent-primary)] px-8 py-4 rounded font-bold uppercase tracking-widest hover:bg-gray-100 transition-colors shadow-lg">
-                                Access Platform
+                        <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                            <Link to="/pricing#sponsor" className="btn-primary">
+                                Become a Founding Sponsor
                             </Link>
-                            <a href="mailto:briannjoki619@gmail.com" className="border border-white/30 text-white px-8 py-4 rounded font-bold uppercase tracking-widest hover:bg-white/10 transition-colors">
-                                Talk to an Expert
-                            </a>
+                            <Link to="/pricing#licensing" className="px-7 py-3 border border-[var(--border-color)] rounded bg-white text-[var(--text-primary)] font-semibold hover:border-accent hover:text-accent transition-colors">
+                                License or Acquire Platform
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="py-20 px-6 bg-accent text-white text-center">
+                    <div className="max-w-4xl mx-auto reveal">
+                        <h2 className="text-4xl font-heading font-bold mb-6">Ready to Preserve Your Evidence?</h2>
+                        <p className="text-lg opacity-95 mb-10 max-w-2xl mx-auto">
+                            Capture posts before they disappear. Start free in the Community Sandbox or request a client-funded Mainnet Certified Dossier today.
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                            <Link to="/login" className="bg-white text-accent px-8 py-4 rounded font-bold uppercase tracking-widest hover:bg-gray-100 transition-colors shadow-lg">
+                                Start Free Analysis
+                            </Link>
+                            <Link to="/pricing#inquiry" className="border border-white/40 text-white px-8 py-4 rounded font-bold uppercase tracking-widest hover:bg-white/10 transition-colors">
+                                Request Certified Dossier
+                            </Link>
                         </div>
                     </div>
                 </section>
@@ -427,4 +430,3 @@ const LandingPage = () => {
 };
 
 export default LandingPage;
-

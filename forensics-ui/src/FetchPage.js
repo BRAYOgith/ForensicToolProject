@@ -15,6 +15,12 @@ function FetchPage() {
 
 
 
+  const extractPostId = (value) => {
+    const trimmed = (value || '').trim();
+    const match = trimmed.match(/(?:x\.com|twitter\.com)\/(?:[^/]+\/)?status(?:es)?\/(\d+)/i);
+    return match ? match[1] : trimmed;
+  };
+
   const handleFetchPost = async (e) => {
     e.preventDefault();
     setStatus('');
@@ -24,7 +30,7 @@ function FetchPage() {
     setLoading(true);
 
     if (!postId.trim() && !inputText.trim()) {
-      setStatus('Error: Please enter a Post ID or text to search');
+      setStatus('Error: Please enter an X Post URL, Post ID, or text to search');
       setLoading(false);
       return;
     }
@@ -33,11 +39,11 @@ function FetchPage() {
       let fetchedData;
 
       if (postId.trim()) {
-        // Fetch by Post ID
-        setStatus('Fetching post by ID...');
+        const normalizedId = extractPostId(postId);
+        setStatus('Fetching post...');
         const response = await api.post(
           '/fetch-x-post',
-          { post_id: postId.trim() }
+          { post_id: normalizedId }
         );
         fetchedData = response.data;
       } else {
@@ -243,15 +249,15 @@ function FetchPage() {
           <form onSubmit={handleFetchPost} className="space-y-6">
             <div className="group">
               <label htmlFor="postId" className="block text-sm font-bold text-gray-400 mb-2 uppercase tracking-[0.15em] group-focus-within:text-cyan-400 transition-colors">
-                X Post ID
+                X Post URL or ID
               </label>
               <input
                 id="postId"
                 type="text"
                 value={postId}
                 onChange={(e) => setPostId(e.target.value)}
-                placeholder="e.g., 1978725344212336951"
-                aria-label="X Post ID"
+                placeholder="Paste https://x.com/user/status/1978725344212336951 or numeric ID"
+                aria-label="X Post URL or ID"
                 className="w-full px-5 py-4 bg-[var(--bg-color)] border border-[var(--border-color)] rounded-2xl focus:ring-2 focus:ring-[var(--accent-cyan)] focus:border-transparent text-[var(--text-primary)] placeholder-gray-600 transition-all shadow-inner"
               />
             </div>
