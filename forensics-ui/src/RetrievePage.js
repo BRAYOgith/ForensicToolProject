@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from './api';
 import { useNavigate } from 'react-router-dom';
 
@@ -9,6 +9,9 @@ function RetrievePage() {
   const [ethTxHash, setEthTxHash] = useState('');
   const [status, setStatus] = useState('Ready');
   const [loading, setLoading] = useState(false);
+  const [brokenMediaIdx, setBrokenMediaIdx] = useState({});
+  const lastEditedRef = useRef(null);
+  const lookupSeqRef = useRef(0);
 
   const navigate = useNavigate();
 
@@ -21,8 +24,10 @@ function RetrievePage() {
     }
   }, [navigate]);
 
-  // Auto-lookup Evidence ID from Tx Hash
+  // Auto-lookup Evidence ID from Tx Hash (only when user actively edited txHash)
   useEffect(() => {
+    if (lastEditedRef.current !== 'txHash') return;
+
     if (!txHash.trim()) {
       setEvidenceId('');
       setEthTxHash('');
@@ -35,11 +40,10 @@ function RetrievePage() {
 
     if (!/^0x[0-9a-f]{64}$/i.test(fullHash)) {
       setStatus('Invalid transaction hash format (must be 66 chars: 0x + 64 hex)');
-      setEvidenceId('');
-      setEthTxHash('');
       return;
     }
 
+    const reqSeq = ++lookupSeqRef.current;
     const lookupId = async () => {
       setStatus('Looking up Evidence ID from transaction hash...');
       setLoading(true);
@@ -48,23 +52,23 @@ function RetrievePage() {
           '/retrieve-evidence',
           { transaction_hash: fullHash }
         );
+        if (reqSeq !== lookupSeqRef.current) return;
 
         if (response.data.error) {
           setStatus(`Error: ${response.data.error}`);
-          setEvidenceId('');
-          setEthTxHash('');
         } else {
+          lastEditedRef.current = 'sync';
           setEvidenceId(response.data.evidence_id?.toString() || '');
           setEthTxHash(response.data.eth_tx_hash || '');
           setRetrievedEvidence(response.data);
+          setBrokenMediaIdx({});
           setStatus('Evidence found by transaction hash');
         }
       } catch (error) {
+        if (reqSeq !== lookupSeqRef.current) return;
         setStatus(`Lookup failed: ${error.response?.data?.error || error.message}`);
-        setEvidenceId('');
-        setEthTxHash('');
       } finally {
-        setLoading(false);
+        if (reqSeq === lookupSeqRef.current) setLoading(false);
       }
     };
 
@@ -72,38 +76,38 @@ function RetrievePage() {
     return () => clearTimeout(timer);
   }, [txHash]);
 
-  // Auto-lookup Tx Hash from Evidence ID
+  // Auto-lookup Tx Hash from Evidence ID (only when user actively edited evidenceId)
   useEffect(() => {
+    if (lastEditedRef.current !== 'evidenceId') return;
+
     if (!evidenceId.trim() || isNaN(evidenceId)) {
-      setTxHash('');
-      setEthTxHash('');
       return;
     }
 
+    const reqSeq = ++lookupSeqRef.current;
     const lookupHash = async () => {
       setStatus('Looking up transaction hash from Evidence ID...');
       setLoading(true);
       try {
         const response = await api.post(
           '/get-tx-hash',
-          { evidence_id: parseInt(evidenceId) }
+          { evidence_id: parseInt(evidenceId, 10) }
         );
+        if (reqSeq !== lookupSeqRef.current) return;
 
         if (response.data.error) {
           setStatus(`Error: ${response.data.error}`);
-          setTxHash('');
-          setEthTxHash('');
         } else {
+          lastEditedRef.current = 'sync';
           setTxHash(response.data.tx_hash || '');
           setEthTxHash(response.data.eth_tx_hash || '');
           setStatus('Transaction hash found');
         }
       } catch (error) {
+        if (reqSeq !== lookupSeqRef.current) return;
         setStatus(`Lookup failed: ${error.response?.data?.error || error.message}`);
-        setTxHash('');
-        setEthTxHash('');
       } finally {
-        setLoading(false);
+        if (reqSeq === lookupSeqRef.current) setLoading(false);
       }
     };
 
@@ -181,7 +185,10 @@ function RetrievePage() {
                 id="evidenceId"
                 type="text"
                 value={evidenceId}
-                onChange={(e) => setEvidenceId(e.target.value)}
+                onChange={(e) => {
+                  lastEditedRef.current = 'evidenceId';
+                  setEvidenceId(e.target.value);
+                }}
                 placeholder="e.g., 1, 2, 3..."
                 aria-label="Evidence ID"
                 className="w-full px-5 py-4 bg-[var(--bg-color)] border border-[var(--border-color)] rounded-2xl focus:ring-2 focus:ring-[var(--accent-cyan)] focus:border-transparent text-[var(--text-primary)] placeholder-gray-600 transition-all shadow-inner"
@@ -196,7 +203,10 @@ function RetrievePage() {
                 id="txHash"
                 type="text"
                 value={txHash}
-                onChange={(e) => setTxHash(e.target.value)}
+                onChange={(e) => {
+                  lastEditedRef.current = 'txHash';
+                  setTxHash(e.target.value);
+                }}
                 placeholder="0x..."
                 aria-label="Transaction Hash"
                 className="w-full px-5 py-4 bg-[var(--bg-color)] border border-[var(--border-color)] rounded-2xl focus:ring-2 focus:ring-[var(--accent-cyan)] focus:border-transparent text-[var(--text-primary)] placeholder-gray-600 transition-all shadow-inner"
@@ -395,13 +405,19 @@ function RetrievePage() {
                     <label className="text-xs font-bold text-cyan-400 uppercase tracking-widest mb-4 block">Secured Assets ({retrievedEvidence.media_urls.length})</label>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       {retrievedEvidence.media_urls.map((url, i) => (
-                        <div key={i} className="relative aspect-square rounded-2xl overflow-hidden border border-gray-800 shadow-lg group">
-                          <img
-                            src={url}
-                            alt={`Evidence media ${i + 1}`}
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                            onError={(e) => (e.target.closest('.group').style.display = 'none')}
-                          />
+                        <div key={i} className="relative aspect-square rounded-2xl overflow-hidden border border-gray-800 shadow-lg group bg-gray-900 flex items-center justify-center">
+                          {brokenMediaIdx[i] ? (
+                            <div className="p-4 text-center text-xs text-amber-400 font-mono">
+                              Asset #{i + 1} unavailable or removed on X CDN
+                            </div>
+                          ) : (
+                            <img
+                              src={url}
+                              alt={`Evidence media ${i + 1}`}
+                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                              onError={() => setBrokenMediaIdx(prev => ({ ...prev, [i]: true }))}
+                            />
+                          )}
                         </div>
                       ))}
                     </div>

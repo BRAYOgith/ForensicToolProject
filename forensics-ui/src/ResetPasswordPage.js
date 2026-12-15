@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { API_BASE } from './api';
 
 function ResetPasswordPage() {
     const [searchParams] = useSearchParams();
@@ -12,9 +13,6 @@ function ResetPasswordPage() {
     const [loading, setLoading] = useState(false);
 
     const navigate = useNavigate();
-    const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-        ? 'http://localhost:5000'
-        : 'https://forensictoolproject.onrender.com';
 
     useEffect(() => {
         const t = searchParams.get('token');
@@ -37,9 +35,9 @@ function ResetPasswordPage() {
             return;
         }
 
-        const complexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-        if (!complexityRegex.test(password)) {
-            setError('Password must meet complexity requirements.');
+        const meetsComplexity = password.length >= 8 && password.length <= 72 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9\s]/.test(password);
+        if (!meetsComplexity) {
+            setError('Password must be 8–72 characters and meet complexity requirements.');
             setLoading(false);
             return;
         }
@@ -67,7 +65,7 @@ function ResetPasswordPage() {
         }
     };
 
-    const isPasswordSecure = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/.test(password);
+    const isPasswordSecure = password.length >= 8 && password.length <= 72 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9\s]/.test(password);
     const canSubmit = isPasswordSecure && password === confirmPassword && !loading && !success && token;
 
     return (

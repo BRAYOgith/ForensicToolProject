@@ -1,6 +1,9 @@
 require("@nomicfoundation/hardhat-toolbox");
 require("dotenv").config();
 
+const rawRpc = process.env.INFURA_PROJECT_ID || "";
+const sepoliaUrl = rawRpc.startsWith("http") ? rawRpc : `https://sepolia.infura.io/v3/${rawRpc}`;
+
 module.exports = {
   solidity: {
     compilers: [
@@ -14,8 +17,8 @@ module.exports = {
   },
   networks: {
     sepolia: {
-      url: `https://sepolia.infura.io/v3/${process.env.INFURA_PROJECT_ID}`,
-      accounts: [process.env.PRIVATE_KEY]
+      url: sepoliaUrl,
+      accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : []
     }
   }
 };

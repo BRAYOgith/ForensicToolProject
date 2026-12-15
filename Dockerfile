@@ -24,8 +24,10 @@ COPY requirements.txt .
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy all application code
+# Copy all application code and drop root privileges
 COPY . .
+RUN useradd -m -u 10001 appuser && chown -R appuser:appuser /app
+USER appuser
 
 # Set environment variables
 ENV FLASK_ENV=production

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE, getLocalDateStr } from './api';
 import {
   Chart as ChartJS,
   ArcElement,
@@ -27,10 +28,20 @@ ChartJS.register(
   PointElement
 );
 
-const API_BASE =
-  window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:5000'
-    : 'https://forensictoolproject.onrender.com';
+const STAT_TEXT_COLORS = {
+  cyan: 'text-cyan-400',
+  emerald: 'text-emerald-400',
+  amber: 'text-amber-400',
+  red: 'text-red-400',
+  blue: 'text-blue-400',
+  purple: 'text-purple-400',
+};
+
+const BAR_BG_COLORS = {
+  emerald: 'bg-emerald-500',
+  amber: 'bg-amber-500',
+  red: 'bg-red-500',
+};
 
 function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -245,7 +256,7 @@ function AdminDashboard() {
         setQueryHistory(prev => [reportFilters.query_text, ...prev].slice(0, 5));
       }
       
-      previewAdminReport();
+      previewAdminReport(parsedFilters);
     }
   };
 
@@ -298,7 +309,7 @@ function AdminDashboard() {
   };
 
   const validateDates = (start, end) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateStr();
     if (start && start > today) {
       return 'Start date cannot be in the future';
     }
@@ -434,8 +445,9 @@ function AdminDashboard() {
     setHasPreviewedReport(false);
   };
 
-  const previewAdminReport = async () => {
-    const dateError = validateDates(reportFilters.start_date, reportFilters.end_date);
+  const previewAdminReport = async (overrideFilters = null) => {
+    const activeFilters = (overrideFilters && !overrideFilters.nativeEvent) ? overrideFilters : reportFilters;
+    const dateError = validateDates(activeFilters.start_date, activeFilters.end_date);
     if (dateError) {
       setError(dateError);
       return;
@@ -449,7 +461,7 @@ function AdminDashboard() {
       await fetchUsersIfNeeded();
 
       const headers = getAuthHeaders();
-      const params = buildParams(reportFilters);
+      const params = buildParams(activeFilters);
 
       const [statsRes, evidenceRes] = await Promise.all([
         axios.get(`${API_BASE}/admin/report-stats${params ? `?${params}` : ''}`, { headers }),
@@ -835,7 +847,7 @@ function AdminDashboard() {
                       {s.label}
                     </p>
                     <svg
-                      className={`w-6 h-6 text-${s.color}-400 opacity-80`}
+                      className={`w-6 h-6 ${STAT_TEXT_COLORS[s.color] || 'text-cyan-400'} opacity-80`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -933,7 +945,7 @@ function AdminDashboard() {
                         </div>
                         <div className="h-3 w-full bg-white/10 rounded-full overflow-hidden">
                           <div
-                            className={`h-full bg-${item.color}-500 transition-all duration-1000 shadow-[0_0_10px_rgba(0,0,0,0.5)]`}
+                            className={`h-full ${BAR_BG_COLORS[item.color] || 'bg-cyan-500'} transition-all duration-1000 shadow-[0_0_10px_rgba(0,0,0,0.5)]`}
                             style={{
                               width: `${item.total > 0 ? (item.count / item.total) * 100 : 0}%`,
                             }}

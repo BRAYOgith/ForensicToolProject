@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import SEO from './components/SEO';
+import { API_BASE } from './api';
 
-const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? 'http://localhost:5000'
-    : 'https://forensictoolproject.onrender.com';
+const isSafeHttpsUrl = (u) => {
+    try {
+        const parsed = new URL(u);
+        return parsed.protocol === 'https:';
+    } catch {
+        return false;
+    }
+};
 
 const KES_PRESETS = [500, 1000, 2500, 5000];
 const USD_PRESETS = [10, 25, 75, 250];
@@ -190,7 +196,7 @@ const PricingPage = () => {
                 if (data.checkout_request_id) {
                     startPollingStkStatus(data.checkout_request_id);
                 }
-            } else if (data.fallback_redirect_url) {
+            } else if (data.fallback_redirect_url && isSafeHttpsUrl(data.fallback_redirect_url)) {
                 setPayNotice({
                     type: 'info',
                     text: 'Redirecting you to our secure M-Pesa & Card checkout page...'
@@ -244,7 +250,7 @@ const PricingPage = () => {
                 })
             });
             const data = await res.json();
-            if (res.ok && data.authorization_url) {
+            if (res.ok && data.authorization_url && isSafeHttpsUrl(data.authorization_url)) {
                 window.location.href = data.authorization_url;
             } else {
                 setPayNotice({

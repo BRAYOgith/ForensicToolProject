@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE, getLocalDateStr } from './api';
 import {
   Chart as ChartJS,
   ArcElement,
@@ -53,9 +54,6 @@ function ReportPage() {
   const harmChartRef = useRef(null);
 
   const navigate = useNavigate();
-  const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? 'http://localhost:5000'
-    : 'https://forensictoolproject.onrender.com';
 
   const fetchReportData = async (filterParams = {}) => {
     const token = localStorage.getItem('token');
@@ -109,7 +107,7 @@ function ReportPage() {
     fetchReportData({});
   }, [navigate]);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateStr();
 
   const validateDates = (start, end) => {
     if (start && start > todayStr) {
@@ -240,6 +238,7 @@ function ReportPage() {
   };
 
   const generateFilteredReport = async () => {
+    if (isFiltering || loading) return;
     const token = localStorage.getItem('token');
     const userId = localStorage.getItem('user_id');
 
@@ -254,6 +253,7 @@ function ReportPage() {
     }
 
     setFilterError('');
+    setIsFiltering(true);
     setStatus('Generating PDF report...');
     
     try {
@@ -263,11 +263,11 @@ function ReportPage() {
       const harmImage = harmChartRef.current?.toBase64Image() || '';
       
       const stats = {
-        totalFetched: reportData.fetched?.length || 0,
-        safeCount: reportData.fetched?.filter(item => item.category === 'Safe').length || 0,
-        defamatoryCount: reportData.fetched?.filter(item => item.category === 'Defamatory').length || 0,
-        hateSpeechCount: reportData.fetched?.filter(item => item.category === 'Hate Speech').length || 0,
-        storedCount: reportData.stored?.length || 0
+        totalFetched: reportData?.fetched?.length || 0,
+        safeCount: reportData?.fetched?.filter(item => item.category === 'Safe').length || 0,
+        defamatoryCount: reportData?.fetched?.filter(item => item.category === 'Defamatory').length || 0,
+        hateSpeechCount: reportData?.fetched?.filter(item => item.category === 'Hate Speech').length || 0,
+        storedCount: reportData?.stored?.length || 0
       };
 
       const response = await axios.post(`${API_BASE}/generate-report/${userId}`, {
@@ -286,7 +286,7 @@ function ReportPage() {
       const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Activity_Report_${reportData?.username || 'User'}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      a.download = `Activity_Report_${reportData?.username || 'User'}_${getLocalDateStr()}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -297,14 +297,16 @@ function ReportPage() {
       console.error('Download error:', err);
       setError('Failed to generate PDF');
       setStatus('Download failed');
+    } finally {
+      setIsFiltering(false);
     }
   };
 
 
-  const totalFetched = reportData?.fetched.length || 0;
-  const safeCount = reportData?.fetched.filter(item => item.category === 'Safe').length || 0;
-  const defamatoryCount = reportData?.fetched.filter(item => item.category === 'Defamatory').length || 0;
-  const hateSpeechCount = reportData?.fetched.filter(item => item.category === 'Hate Speech').length || 0;
+  const totalFetched = reportData?.fetched?.length || 0;
+  const safeCount = reportData?.fetched?.filter(item => item.category === 'Safe').length || 0;
+  const defamatoryCount = reportData?.fetched?.filter(item => item.category === 'Defamatory').length || 0;
+  const hateSpeechCount = reportData?.fetched?.filter(item => item.category === 'Hate Speech').length || 0;
   
   const riskRate = totalFetched > 0 ? ((defamatoryCount + hateSpeechCount) / totalFetched) * 100 : 0;
 

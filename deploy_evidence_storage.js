@@ -6,16 +6,18 @@ const fs = require('fs');
 const path = require('path');
 
 async function main() {
-    const infuraUrl = process.env.INFURA_PROJECT_ID;
-    const privateKey = process.env.PRIVATE_KEY;
+    const rawRpc = (process.env.INFURA_PROJECT_ID || '').trim();
+    const infuraUrl = rawRpc.startsWith('http') ? rawRpc : (rawRpc ? `https://sepolia.infura.io/v3/${rawRpc}` : '');
+    const rawKey = (process.env.PRIVATE_KEY || '').trim();
 
-    if (!infuraUrl || !privateKey) {
+    if (!infuraUrl || !rawKey) {
         console.error('Missing INFURA_PROJECT_ID or PRIVATE_KEY in .env');
         process.exit(1);
     }
 
+    const normalizedKey = rawKey.startsWith('0x') ? rawKey : ('0x' + rawKey);
     const web3 = new Web3(infuraUrl);
-    const account = web3.eth.accounts.privateKeyToAccount('0x' + privateKey);
+    const account = web3.eth.accounts.privateKeyToAccount(normalizedKey);
     web3.eth.accounts.wallet.add(account);
     web3.eth.defaultAccount = account.address;
 

@@ -1,25 +1,30 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
+import { API_BASE } from '../api';
 
-const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? 'http://localhost:5000'
-    : 'https://forensictoolproject.onrender.com';
+// Safe React-native markdown renderer (zero dangerouslySetInnerHTML — prevents DOM XSS)
+function renderBoldSegments(line) {
+    const parts = String(line).split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, idx) => {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+            return <strong key={idx}>{part.slice(2, -2)}</strong>;
+        }
+        return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+}
 
-// Simple markdown-like rendering for bot messages
 function renderBotText(text) {
     if (!text) return null;
-    return text.split('\n').map((line, i) => {
-        // Bold **text**
-        let rendered = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-        // Bullet points
-        if (rendered.trim().startsWith('*') || rendered.trim().startsWith('-')) {
-            return <p key={i} style={{ margin: '2px 0', paddingLeft: '8px' }} dangerouslySetInnerHTML={{ __html: rendered }} />;
-        }
-        if (rendered.trim() === '---') {
+    return String(text).split('\n').map((line, i) => {
+        const trimmed = line.trim();
+        if (trimmed === '---') {
             return <hr key={i} style={{ border: 'none', borderTop: '1px solid rgba(255,255,255,0.1)', margin: '10px 0' }} />;
         }
-        if (rendered.trim() === '') return <br key={i} />;
-        return <p key={i} style={{ margin: '2px 0' }} dangerouslySetInnerHTML={{ __html: rendered }} />;
+        if (trimmed === '') return <br key={i} />;
+        if (trimmed.startsWith('*') || trimmed.startsWith('-')) {
+            return <p key={i} style={{ margin: '2px 0', paddingLeft: '8px' }}>{renderBoldSegments(line)}</p>;
+        }
+        return <p key={i} style={{ margin: '2px 0' }}>{renderBoldSegments(line)}</p>;
     });
 }
 

@@ -107,3 +107,19 @@ build/
 test/Lock.js
 class_distribution.csv
 forensic.log
+*.db-wal
+*.db-shm
+backups/
+db_dump.txt
+debug_output.txt
+forensics-ui/.env.production
+temp_abort_backup/
+scratch/
+tmp_docx/
+.sixth/
+*.patch
+api.js.fix
+abi_output.txt
+extracted_research.txt
+extract_docx.py
+Documentation_ Proposal/

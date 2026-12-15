@@ -2,6 +2,16 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import { startAuthentication } from '@simplewebauthn/browser';
+import { API_BASE } from './api';
+
+const safeParseJson = async (response) => {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: `Server temporarily unavailable (HTTP ${response.status}). Please retry in a moment.` };
+  }
+};
 
 function LoginPage({ setIsAuthenticated }) {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -29,10 +39,6 @@ function LoginPage({ setIsAuthenticated }) {
 
   const navigate = useNavigate();
 
-  const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? 'http://localhost:5000'
-    : 'https://forensictoolproject.onrender.com';
-
   const handleGoogleSuccess = async (tokenResponse) => {
     setError('');
     setSuccess('');
@@ -41,20 +47,21 @@ function LoginPage({ setIsAuthenticated }) {
       const response = await fetch(`${API_BASE}/google-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ token: tokenResponse.access_token }),
       });
-      const data = await response.json();
+      const data = await safeParseJson(response);
       if (response.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user_id', data.user_id);
-        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
-
         if (data.force_password_change) {
           setAdminResetToken(data.token);
           setMustResetAdminPassword(true);
           setLoading(false);
           return;
         }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user_id', data.user_id);
+        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
 
         if (setIsAuthenticated) setIsAuthenticated(true);
         navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
@@ -88,24 +95,25 @@ function LoginPage({ setIsAuthenticated }) {
       const finishRes = await fetch(`${API_BASE}/passkey/login/finish`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           challenge_id: startData.challenge_id,
           response: asseResp
         })
       });
       
-      const data = await finishRes.json();
+      const data = await safeParseJson(finishRes);
       if (finishRes.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user_id', data.user_id);
-        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
-
         if (data.force_password_change) {
           setAdminResetToken(data.token);
           setMustResetAdminPassword(true);
           setLoading(false);
           return;
         }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user_id', data.user_id);
+        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
 
         if (setIsAuthenticated) setIsAuthenticated(true);
         navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
@@ -168,20 +176,21 @@ function LoginPage({ setIsAuthenticated }) {
       const response = await fetch(`${API_BASE}/facebook-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ accessToken }),
       });
-      const data = await response.json();
+      const data = await safeParseJson(response);
       if (response.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user_id', data.user_id);
-        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
-
         if (data.force_password_change) {
           setAdminResetToken(data.token);
           setMustResetAdminPassword(true);
           setLoading(false);
           return;
         }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user_id', data.user_id);
+        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
 
         if (setIsAuthenticated) setIsAuthenticated(true);
         navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
@@ -209,19 +218,19 @@ function LoginPage({ setIsAuthenticated }) {
         body: JSON.stringify({ username, password }),
       });
 
-      const data = await response.json();
+      const data = await safeParseJson(response);
 
       if (response.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user_id', data.user_id);
-        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
-
         if (data.force_password_change) {
           setAdminResetToken(data.token);
           setMustResetAdminPassword(true);
           setLoading(false);
           return;
         }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user_id', data.user_id);
+        localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
 
         if (setIsAuthenticated) setIsAuthenticated(true);
 
@@ -253,9 +262,8 @@ function LoginPage({ setIsAuthenticated }) {
     }
 
     if (isRegistering) {
-      const complexityRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-      if (!complexityRegex.test(password)) {
-        setError('Password must be at least 8 characters, include uppercase, lowercase, number, and symbol.');
+      if (!isPasswordSecure(password)) {
+        setError('Password must be 8–72 characters, include uppercase, lowercase, number, and symbol.');
         setLoading(false);
         return;
       }
@@ -424,7 +432,8 @@ function LoginPage({ setIsAuthenticated }) {
   };
 
   const isPasswordSecure = (p) => {
-    return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/.test(p);
+    if (!p || p.length < 8 || p.length > 72) return false;
+    return /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p) && /[^A-Za-z0-9\s]/.test(p);
   };
 
   const isFormValid = () => {

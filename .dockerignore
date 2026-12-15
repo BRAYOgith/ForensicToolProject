@@ -3,6 +3,8 @@ venv/
 env/
 forensic_tool_env/
 .env
+**/.env
+**/.env.*
 
 # Python cache & compiled files
 __pycache__/
@@ -11,8 +13,10 @@ __pycache__/
 *.pyd
 .Python
 
-# Node.js
+# Node.js & Frontend (deployed separately on Vercel)
 node_modules/
+**/node_modules/
+forensics-ui/
 npm/
 package-lock.json
 package.json
@@ -21,16 +25,44 @@ package.json
 .git/
 .gitignore
 
-# Local databases
-# Ignoring local db so the container starts fresh or uses a connected Postgres/SQLite volume
+# Local databases & backups
 forensic.db
+*.db
+*.db-wal
+*.db-shm
 *.sqlite3
+backups/
 
-# Logs
+# Logs & debug dumps
 *.log
 forensic.log
+db_dump.txt
+debug_output.txt
+reset_db.py
+fix.patch
+api.js.fix
+abi_output.txt
+extracted_research.txt
+extract_docx.py
 
-# Blockchain build files
+# Large ML Models & Datasets (hosted on Hugging Face)
+models/
+afro_xlmr_retrained/
+chainforensix_model/
+data/
+evaluation/
+*.safetensors
+*.pt
+*.pth
+*.bin
+
+# Blockchain build & temporary folders
 artifacts/
 cache/
 build/
+ignition/
+temp_abort_backup/
+scratch/
+tmp_docx/
+.sixth/
+Documentation_ Proposal/

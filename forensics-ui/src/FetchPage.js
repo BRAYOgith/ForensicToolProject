@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import api from './api';
 
 function FetchPage() {
@@ -12,6 +12,8 @@ function FetchPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [visualText, setVisualText] = useState('');
   const [isVisualConfirmed, setIsVisualConfirmed] = useState(true);
+  const [brokenMediaIdx, setBrokenMediaIdx] = useState({});
+  const storingRef = useRef(false);
 
 
 
@@ -147,8 +149,9 @@ function FetchPage() {
     setStatus('Running combined forensic analysis...');
 
     try {
-      // Pass both tweet text and visual text for detailed attribution
+      // Pass both tweet text and visual text (+ post_id for DB persistence)
       const response = await api.post('/analyze-content', {
+        post_id: fetchedPost.id,
         tweet_text: fetchedPost.text,
         visual_text: visualText
       });
@@ -184,8 +187,9 @@ function FetchPage() {
   };
 
   const handleStoreEvidence = async () => {
-    if (!fetchedPost) return;
+    if (!fetchedPost || storingRef.current || storedResult) return;
 
+    storingRef.current = true;
     setStatus('Storing evidence to blockchain...');
     setLoading(true);
 
@@ -197,8 +201,8 @@ function FetchPage() {
           author_username: fetchedPost.author_username,
           created_at: fetchedPost.created_at,
           media_urls: fetchedPost.media_urls || [],
-          engagement: fetchedPost.engagement, // Inclusion of engagement for storage
-          defamation: fetchedPost.defamation  // Include AI result
+          engagement: fetchedPost.engagement,
+          defamation: fetchedPost.defamation
         }
       };
 
@@ -220,6 +224,7 @@ function FetchPage() {
         detail: { message: msg, category: 'Blockchain Storage Error' }
       }));
     } finally {
+      storingRef.current = false;
       setLoading(false);
     }
   };
@@ -227,7 +232,7 @@ function FetchPage() {
   const defamation = fetchedPost?.defamation;
   const isDefamatory = defamation?.is_defamatory;
   const rawCategory = defamation?.category;
-  const category = (rawCategory === 'Safe' || rawCategory === 'Defamatory' || rawCategory === 'Hate Speech') ? rawCategory : 'Safe';
+  const category = (rawCategory === 'Safe' || rawCategory === 'Defamatory' || rawCategory === 'Hate Speech' || rawCategory === 'Error') ? rawCategory : 'Error';
   const confidence = defamation?.confidence || 0;
   const isAiClassified = rawCategory && rawCategory !== 'Pending' && rawCategory !== 'Error';
 
@@ -414,6 +419,12 @@ function FetchPage() {
                           </div>
                         )}
 
+                        {defamation.degraded_mode && (
+                          <div className="mb-4 px-4 py-2 bg-amber-500/20 border border-amber-400/50 rounded-xl text-amber-200 text-xs font-bold uppercase tracking-wider">
+                            Degraded Mode: Hugging Face model unreachable — lexicon fallback heuristic used. Verify manually before relying on this verdict.
+                          </div>
+                        )}
+
                         <div className="bg-black/20 backdrop-blur-sm p-4 rounded-xl text-left border border-white/10">
                           <p className="text-sm leading-relaxed mb-0 font-medium italic opacity-90">
                             "{defamation.justification}"
@@ -498,13 +509,19 @@ function FetchPage() {
                     <label className="text-xs font-black text-cyan-400 uppercase tracking-widest mb-4 block">Secured Media ({fetchedPost.media_urls.length})</label>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       {fetchedPost.media_urls.map((url, i) => (
-                        <div key={i} className="relative aspect-square rounded-2xl overflow-hidden border border-gray-800 shadow-lg group">
-                          <img
-                            src={url}
-                            alt={`Media ${i + 1}`}
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                            onError={(e) => (e.target.closest('.group').style.display = 'none')}
-                          />
+                        <div key={i} className="relative aspect-square rounded-2xl overflow-hidden border border-gray-800 shadow-lg group bg-gray-900 flex items-center justify-center">
+                          {brokenMediaIdx[i] ? (
+                            <div className="p-4 text-center text-xs text-amber-400 font-mono">
+                              Media #{i + 1} unavailable or removed on X CDN
+                            </div>
+                          ) : (
+                            <img
+                              src={url}
+                              alt={`Media ${i + 1}`}
+                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                              onError={() => setBrokenMediaIdx(prev => ({ ...prev, [i]: true }))}
+                            />
+                          )}
                           <div className="absolute inset-0 bg-cyan-500/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
                         </div>
                       ))}
@@ -515,16 +532,16 @@ function FetchPage() {
                 {isAiClassified && (
                   <button
                     onClick={handleStoreEvidence}
-                    disabled={loading}
+                    disabled={loading || !!storedResult}
                     className={`w-full py-5 rounded-2xl text-xl font-black transition-all shadow-2xl relative overflow-hidden group ${isDefamatory
                       ? 'bg-red-600 hover:bg-red-700 text-white shadow-red-900/20'
                       : 'bg-green-600 hover:bg-green-700 text-white shadow-green-900/20'
-                      } disabled:opacity-50`}
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     <span className="relative z-10 flex items-center justify-center gap-3">
                       {loading ? (
                         <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      ) : 'SECURE ON BLOCKCHAIN'}
+                      ) : storedResult ? 'ANCHORED ON BLOCKCHAIN' : 'SECURE ON BLOCKCHAIN'}
                     </span>
                   </button>
                 )}

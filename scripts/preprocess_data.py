@@ -17,12 +17,18 @@ def clean_text(text):
 
 df['cleaned_text'] = df['Tweet'].apply(clean_text)
 
-# Detect language (optional: filter Swahili/English)
-df['language'] = df['cleaned_text'].apply(lambda x: detect(x) if x else 'unknown')
+# Detect language safely (avoid crashing on numeric/symbol-only posts)
+def safe_detect(text):
+    try:
+        return detect(text) if text and len(text) >= 3 else 'unknown'
+    except Exception:
+        return 'unknown'
+
+df['language'] = df['cleaned_text'].apply(safe_detect)
 df = df[df['language'].isin(['sw', 'en'])]
 
-# Map numeric Class values to binary labels: hate (0) or offensive (1) -> defamatory (1), neither (2) -> non-defamatory (0)
-df['label'] = df['Class'].map({0: 1, 1: 1, 2: 0})
+# Map numeric Class values to binary labels: 0 (neither/safe) -> 0, 1 (offensive) or 2 (hate) -> 1 (toxic)
+df['label'] = df['Class'].map({0: 0, 1: 1, 2: 1})
 
 # Check for NaN labels
 print("Number of NaN labels:", df['label'].isna().sum())

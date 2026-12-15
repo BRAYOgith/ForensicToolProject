@@ -1,6 +1,10 @@
 import logging
+from logging.handlers import RotatingFileHandler
 from functools import wraps
+import html as html_lib
 import os
+import sys
+import threading
 import json
 import re
 import sqlite3
@@ -11,6 +15,7 @@ from flask import Flask, request, jsonify, make_response
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 from bcrypt import hashpw, checkpw, gensalt
 import pdfkit
@@ -39,17 +44,43 @@ from webauthn.helpers.structs import (
 )
 from webauthn.helpers.exceptions import InvalidRegistrationResponse, InvalidAuthenticationResponse
 
+def _safe_weasyprint_url_fetcher(url, *args, **kwargs):
+    """Restrict WeasyPrint URL fetching to inline base64 data:image URIs only (blocks SSRF & file:// LFI)."""
+    if isinstance(url, str) and url.startswith('data:image/'):
+        from weasyprint import default_url_fetcher
+        return default_url_fetcher(url, *args, **kwargs)
+    raise ValueError(f"Blocked external or local URL fetch in PDF renderer: {str(url)[:64]}")
+
+def _safe_base64_image(raw_val):
+    """Validate that a chart payload is strictly base64 image data (prevents HTML/attribute injection)."""
+    if not raw_val or not isinstance(raw_val, str):
+        return ''
+    cleaned = raw_val.strip()
+    if cleaned.startswith('data:image/png;base64,'):
+        cleaned = cleaned.split(',', 1)[1]
+    if len(cleaned) > 5 * 1024 * 1024:
+        return ''
+    if not re.fullmatch(r'[A-Za-z0-9+/=\s]+', cleaned):
+        return ''
+    return cleaned.replace('\n', '').replace('\r', '').replace(' ', '')
+
 def generate_pdf(html_content, options=None):
-    """Generate PDF using WeasyPrint (preferred, headless) or pdfkit."""
+    """Generate PDF using WeasyPrint (preferred, headless, sandboxed fetcher) or hardened pdfkit."""
     try:
         from weasyprint import HTML
-        return HTML(string=html_content).write_pdf()
+        return HTML(string=html_content, url_fetcher=_safe_weasyprint_url_fetcher).write_pdf()
     except Exception as wp_err:
         logger.warning(f"WeasyPrint PDF generation failed or not installed: {wp_err}")
 
     try:
         import pdfkit
-        return pdfkit.from_string(html_content, False, options=options or {})
+        safe_options = dict(options or {})
+        safe_options.pop('enable-local-file-access', None)
+        safe_options['disable-javascript'] = None
+        safe_options['disable-external-links'] = None
+        safe_options['load-error-handling'] = 'ignore'
+        safe_options['load-media-error-handling'] = 'ignore'
+        return pdfkit.from_string(html_content, False, options=safe_options)
     except OSError as e:
         if 'wkhtmltopdf' in str(e).lower():
             logger.error("wkhtmltopdf not installed on server.")
@@ -61,8 +92,20 @@ def generate_pdf(html_content, options=None):
 def _generate_pdf_safe(html_content, options=None):
     return generate_pdf(html_content, options)
 
-# Initialize Logging first
-logging.basicConfig(level=logging.INFO, filename='forensic.log', format='%(asctime)s - %(levelname)s - %(message)s')
+# Initialize Logging (stdout for container dashboards + bounded rotating file)
+_log_formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+_root_logger = logging.getLogger()
+_root_logger.setLevel(logging.INFO)
+if not _root_logger.handlers:
+    _stream_handler = logging.StreamHandler(sys.stdout)
+    _stream_handler.setFormatter(_log_formatter)
+    _root_logger.addHandler(_stream_handler)
+    try:
+        _file_handler = RotatingFileHandler('forensic.log', maxBytes=5 * 1024 * 1024, backupCount=3, encoding='utf-8')
+        _file_handler.setFormatter(_log_formatter)
+        _root_logger.addHandler(_file_handler)
+    except Exception:
+        pass
 logger = logging.getLogger(__name__)
 
 load_dotenv()
@@ -75,48 +118,61 @@ import hashlib
 import time
 from crypto_utils import encrypt_field, decrypt_field
 
-# Heavy dependencies - wrapped for clean production startup
-try:
-    from transformers import AutoTokenizer, AutoModelForSequenceClassification
-    import torch
-    import emoji
-    HAS_LOCAL_AI = True
-except ImportError:
-    tokenizer = None
-    model = None
-    torch = None
-    emoji = None
-    HAS_LOCAL_AI = False
+_USE_HF_ONLY = os.getenv("FLASK_ENV") == "production" or os.getenv("USE_HF_API", "").lower() == "true"
 
-try:
-    import easyocr
-    # Initialize reader once at startup with English and Swahili support
-    # Note: This may take several minutes on first run to download models
-    logger.info("Initializing EasyOCR reader (en, sw) on CPU...")
-    ocr_reader = easyocr.Reader(['en', 'sw'], gpu=False) 
-    logger.info("EasyOCR initialized successfully")
-except Exception as e:
-    logger.error(f"Failed to initialize EasyOCR: {e}")
-    ocr_reader = None
-
+# Heavy dependencies - skip eager loading in HF/production mode to avoid boot timeouts & OOM
+tokenizer = None
+model = None
+torch = None
+emoji = None
+HAS_LOCAL_AI = False
+ocr_reader = None
 device = None
-if HAS_LOCAL_AI:
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+try:
+    import emoji as _emoji_mod
+    emoji = _emoji_mod
+except ImportError:
+    emoji = None
+
+if not _USE_HF_ONLY:
     try:
-        MODEL_PATH = "models/afro_xlmr_forensics"
-        if os.path.exists(MODEL_PATH):
-            tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
-            model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH).to(device)
-            model.eval()
-            logger.info("Forensic model loaded successfully")
-        else:
-            logger.warning(f"Model path {MODEL_PATH} not found. Local inference disabled.")
-            model = None
+        from transformers import AutoTokenizer, AutoModelForSequenceClassification
+        import torch as _torch_mod
+        torch = _torch_mod
+        HAS_LOCAL_AI = True
+    except ImportError:
+        HAS_LOCAL_AI = False
+
+    try:
+        import easyocr
+        logger.info("Initializing EasyOCR reader (en, sw) on CPU...")
+        ocr_reader = easyocr.Reader(['en', 'sw'], gpu=False)
+        logger.info("EasyOCR initialized successfully")
     except Exception as e:
-        logger.error(f"Local model loading failed: {e}")
-        model = None
+        logger.warning(f"Local EasyOCR unavailable (falling back gracefully): {e}")
+        ocr_reader = None
+
+    if HAS_LOCAL_AI:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        try:
+            MODEL_PATH = "models/afro_xlmr_forensics"
+            if os.path.exists(MODEL_PATH):
+                tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+                model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH).to(device)
+                model.eval()
+                logger.info("Forensic model loaded successfully")
+            else:
+                logger.warning(f"Model path {MODEL_PATH} not found. Local inference disabled.")
+                model = None
+        except Exception as e:
+            logger.error(f"Local model loading failed: {e}")
+            model = None
 
 app = Flask(__name__)
+# Trust single reverse proxy hop (Render/Vercel/Nginx) so rate limiting & audit logs use real client IPs
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB request cap to prevent OOM
 
 allowed_origins = [
     "https://chainforensix.com",
@@ -125,7 +181,7 @@ allowed_origins = [
     "https://forensictoolproject.onrender.com"
 ]
 # In development, allow both localhost and 127.0.0.1 on common ports
-if os.getenv("FLASK_ENV") == "development" or not os.getenv("FLASK_ENV"):
+if os.getenv("FLASK_ENV") == "development" or (not os.getenv("FLASK_ENV") and not os.getenv("RENDER")):
     allowed_origins.extend([
         "http://localhost:3000",
         "http://127.0.0.1:3000",
@@ -146,7 +202,7 @@ def set_security_headers(response):
     )
     
     # Allow local API connections in dev mode
-    if os.getenv("FLASK_ENV") == "development" or not os.getenv("FLASK_ENV"):
+    if os.getenv("FLASK_ENV") == "development" or (not os.getenv("FLASK_ENV") and not os.getenv("RENDER")):
         csp += " http://localhost:5000 http://127.0.0.1:5000"
         
     csp += "; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
@@ -155,6 +211,8 @@ def set_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+    if request.is_secure or os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER"):
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     return response
 
 @app.route('/health', methods=['GET'])
@@ -168,7 +226,7 @@ def health():
 raw_secret = os.getenv('SECRET_KEY')
 if not raw_secret:
     if os.getenv('FLASK_ENV') == 'production' or os.getenv('RENDER'):
-        logger.warning("SECRET_KEY not set in production. Generating secure random key.")
+        logger.critical("SECRET_KEY not set in production! Generating ephemeral key — set SECRET_KEY in environment.")
         raw_secret = secrets.token_hex(32)
     else:
         raw_secret = 'dev-secret-key-local-only'
@@ -180,13 +238,25 @@ LOCKOUT_MINUTES = 15
 PASSWORD_HISTORY_SIZE = 5
 FORCE_PASSWORD_CHANGE_DAYS = 90
 
-# Simple CAPTCHA generator
+# Simple CAPTCHA generator with TTL eviction (prevents unbounded memory growth)
 CAPTCHA_CODE = {}
+CAPTCHA_TTL_SECONDS = 600
+CAPTCHA_MAX_ENTRIES = 500
+_captcha_lock = threading.Lock()
+
+def _prune_captchas():
+    now_ts = time.time()
+    expired = [k for k, v in CAPTCHA_CODE.items() if now_ts - v[1] > CAPTCHA_TTL_SECONDS]
+    for k in expired:
+        CAPTCHA_CODE.pop(k, None)
+    while len(CAPTCHA_CODE) >= CAPTCHA_MAX_ENTRIES:
+        oldest_key = next(iter(CAPTCHA_CODE))
+        CAPTCHA_CODE.pop(oldest_key, None)
+
 def generate_captcha():
-    import random
-    num1 = random.randint(1, 10)
-    num2 = random.randint(1, 10)
-    op = random.choice(['+', '-', '*'])
+    num1 = secrets.randbelow(10) + 1
+    num2 = secrets.randbelow(10) + 1
+    op = secrets.choice(['+', '-', '*'])
     if op == '+':
         answer = num1 + num2
     elif op == '-':
@@ -194,20 +264,25 @@ def generate_captcha():
     else:
         answer = num1 * num2
     code = f"{num1} {op} {num2}"
-    captcha_id = os.urandom(8).hex()
-    CAPTCHA_CODE[captcha_id] = answer
+    captcha_id = secrets.token_hex(8)
+    with _captcha_lock:
+        _prune_captchas()
+        CAPTCHA_CODE[captcha_id] = (answer, time.time())
     return captcha_id, code
 
 def verify_captcha(captcha_id, user_answer):
-    if captcha_id not in CAPTCHA_CODE:
-        return False
-    try:
-        correct = str(CAPTCHA_CODE[captcha_id]) == str(user_answer)
-        if correct:
-            del CAPTCHA_CODE[captcha_id]
-        return correct
-    except:
-        return False
+    with _captcha_lock:
+        _prune_captchas()
+        entry = CAPTCHA_CODE.get(captcha_id)
+        if not entry:
+            return False
+        try:
+            correct = str(entry[0]) == str(user_answer).strip()
+            if correct:
+                CAPTCHA_CODE.pop(captcha_id, None)
+            return correct
+        except Exception:
+            return False
 
 limiter = Limiter(
     app=app,
@@ -215,22 +290,22 @@ limiter = Limiter(
     default_limits=["200 per day", "50 per hour"]
 )
 
-# Forensic Lexicons for Personalization
+# Forensic Lexicons for Personalization (deduplicated; matched with word boundaries)
 NCIC_LEXICON = [
-    "Hatupangwingwi", "Mende", "Chunga Kura", "Kama noma noma", 
-    "Kwekwe", "Madoa doa", "Operation Linda Kura", "Watu wa kurusha mawe", 
+    "Hatupangwingwi", "Mende", "Chunga Kura", "Kama noma noma",
+    "Kwekwe", "Madoa doa", "Operation Linda Kura", "Watu wa kurusha mawe",
     "Watajua hawajui", "Wabara waende kwao", "Wakuja", "Fumigation"
 ]
 
 DEFAMATORY_MARKERS = [
-    "thief", "corrupt", "cartel", "mafia", "scammer", "conman", "mwizi", 
+    "thief", "corrupt", "cartel", "mafia", "scammer", "conman", "mwizi",
     "fake", "fraud", "liar", "muongo", "character assassination", "poison",
-    "jinxed", "betrayed", "failed", "stole", "corrupt"
+    "jinxed", "betrayed", "stole", "wezi", "wafisadi"
 ]
 
 SECURITY_THREATS = [
-    "kill", "planning", "bomb", "attack", "al-shabaab", "terror", "violence",
-    "mapinduzi", "revolution", "overthrow", "dead"
+    "kill", "kuua", "wauaji", "bomb", "attack", "al-shabaab", "terror", "violence",
+    "mapinduzi", "revolution", "overthrow", "planning an attack", "planning violence"
 ]
 
 SAFE_SIGNIFIERS = [
@@ -238,25 +313,32 @@ SAFE_SIGNIFIERS = [
     "discussion", "report", "fact", "together", "peace"
 ]
 
+def _compile_lexicon(words):
+    return [(w, re.compile(r'(?<!\w)' + re.escape(w) + r'(?!\w)', re.IGNORECASE)) for w in words]
+
+_NCIC_PATTERNS = _compile_lexicon(NCIC_LEXICON)
+_DEFAM_PATTERNS = _compile_lexicon(DEFAMATORY_MARKERS)
+_SECURITY_PATTERNS = _compile_lexicon(SECURITY_THREATS)
+_SAFE_PATTERNS = _compile_lexicon(SAFE_SIGNIFIERS)
+
 def extract_forensic_markers(text):
-    text_lower = text.lower()
-    found_ncic = [word for word in NCIC_LEXICON if word.lower() in text_lower]
-    found_defam = [word for word in DEFAMATORY_MARKERS if word.lower() in text_lower]
-    found_security = [word for word in SECURITY_THREATS if word.lower() in text_lower]
-    found_safe = [word for word in SAFE_SIGNIFIERS if word.lower() in text_lower]
+    text_str = str(text or "")
+    found_ncic = [word for word, pat in _NCIC_PATTERNS if pat.search(text_str)]
+    found_defam = [word for word, pat in _DEFAM_PATTERNS if pat.search(text_str)]
+    found_security = [word for word, pat in _SECURITY_PATTERNS if pat.search(text_str)]
+    found_safe = [word for word, pat in _SAFE_PATTERNS if pat.search(text_str)]
     
     # Capture handles
-    found_entities = re.findall(r'@\w+', text)
+    found_entities = re.findall(r'@\w+', text_str)
     
-    # Capture potential Proper Names (Sequences of Title Case words)
-    # Improved regex to handle acronyms and single initials
-    names = re.findall(r'\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b', text)
+    # Capture potential Proper Names (Sequences of Title Case words, excluding common sentence starters)
+    _STOP_NAMES = {"The", "This", "That", "These", "Those", "Today", "Tomorrow", "Yesterday", "When", "Where", "What", "Why", "How", "Here", "There", "Just", "Breaking", "Update", "Sasa", "Habari"}
+    names = [n for n in re.findall(r'\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b', text_str) if n not in _STOP_NAMES]
     unique_names = list(set(names))
     
     # Capture Hashtags
-    hashtags = re.findall(r'#\w+', text)
+    hashtags = re.findall(r'#\w+', text_str)
     
-    # Clean up markers by removing empty results
     return {
         "ncic": list(set(found_ncic)),
         "defamatory": list(set(found_defam)),
@@ -268,19 +350,27 @@ def extract_forensic_markers(text):
     }
 
 def clean_for_ai(text):
-    # Convert real emojis to text (Matches training pipeline)
+    text = str(text or "")
     if emoji:
         text = emoji.demojize(text)
-    # Standardize handles
     text = re.sub(r'@\w+', '@user', text)
-    # Remove URLs
     text = re.sub(r'http\S+|www\S+|https\S+', '', text, flags=re.MULTILINE)
     return text.strip()
+
+_VIDEO_URL_PATTERN = re.compile(r'(\.mp4|\.m3u8|\.mov|\.webm|/ext_tw_video/|/amplify_video/|video\.twimg\.com)', re.IGNORECASE)
+_MAX_OCR_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB per image cap
+
+def _is_video_url(url):
+    return bool(_VIDEO_URL_PATTERN.search(str(url or '')))
 
 def process_visual_content(media_urls):
     if not media_urls:
         return {"text": "", "found": False, "status": "no_media"}
         
+    image_urls = [u for u in media_urls if u and not _is_video_url(u)]
+    if not image_urls:
+        return {"text": "", "found": False, "status": "video_only_skipped"}
+
     if ocr_reader is None:
         logger.warning("OCR process requested but reader is not initialized")
         return {"text": "", "found": False, "status": "service_unavailable"}
@@ -288,17 +378,34 @@ def process_visual_content(media_urls):
     extracted_text = []
     found_any_text = False
     
-    for url in media_urls:
+    for url in image_urls[:5]:
         try:
-            resp = requests.get(url, timeout=10)
-            if resp.status_code == 200:
-                results = ocr_reader.readtext(resp.content)
+            with requests.get(url, timeout=10, stream=True) as resp:
+                if resp.status_code != 200:
+                    continue
+                content_type = (resp.headers.get('Content-Type') or '').lower()
+                if content_type and not content_type.startswith('image/'):
+                    logger.info(f"Skipping non-image media URL ({content_type})")
+                    continue
+                chunks = []
+                total_bytes = 0
+                for chunk in resp.iter_content(chunk_size=65536):
+                    total_bytes += len(chunk)
+                    if total_bytes > _MAX_OCR_IMAGE_BYTES:
+                        logger.warning(f"Skipping oversized image (>10MB) during OCR: {url[:80]}")
+                        chunks = None
+                        break
+                    chunks.append(chunk)
+                if not chunks:
+                    continue
+                image_bytes = b"".join(chunks)
+                results = ocr_reader.readtext(image_bytes)
                 text = " ".join([res[1] for res in results])
                 if text.strip():
                     extracted_text.append(text.strip())
                     found_any_text = True
         except Exception as e:
-            logger.error(f"OCR failed for {url}: {e}")
+            logger.error(f"OCR failed for {url[:80]}: {e}")
             
     return {
         "text": " | ".join(extracted_text) if extracted_text else "",
@@ -306,11 +413,23 @@ def process_visual_content(media_urls):
         "status": "extracted" if found_any_text else "no_text_detected"
     }
 
+def _parse_hf_label_index(label):
+    label_str = str(label or '').strip()
+    if '_' in label_str and label_str.split('_')[-1].isdigit():
+        return int(label_str.split('_')[-1])
+    lower = label_str.lower()
+    if 'hate' in lower:
+        return 2
+    if 'defam' in lower or 'offens' in lower or 'toxic' in lower:
+        return 1
+    if 'safe' in lower or 'normal' in lower or 'neither' in lower:
+        return 0
+    return None
 
 def predict_defamatory(text):
     # Determine if we should use HF API (Always in Prod if local libs missing or explicitly requested)
     is_prod = os.getenv("FLASK_ENV") == "production"
-    use_hf = is_prod or not HAS_LOCAL_AI or os.getenv("USE_HF_API") == "true" or model is None
+    use_hf = is_prod or not HAS_LOCAL_AI or os.getenv("USE_HF_API", "").lower() == "true" or model is None
 
     confidences = [0.0, 0.0, 0.0]
     hf_success = False
@@ -318,38 +437,40 @@ def predict_defamatory(text):
     if use_hf:
         logger.info("Running inference via Hugging Face API...")
         hf_token = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_TOKEN')
-        headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
-        payload = {"inputs": text, "options": {"wait_for_model": True}}
+        hf_headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
+        payload = {"inputs": str(text or "")[:1500], "options": {"wait_for_model": True}}
 
         endpoints = [
             "https://router.huggingface.co/hf-inference/models/Brayo44/afro_xlmr_forensics",
-            "https://api-inference.huggingface.co/models/Brayo44/afro_xlmr_forensics"
         ]
 
         for api_url in endpoints:
             try:
-                response = requests.post(api_url, headers=headers, json=payload, timeout=30)
+                response = requests.post(api_url, headers=hf_headers, json=payload, timeout=20)
                 
-                # If model is cold/loading (503), wait and retry once
+                # If model is cold/loading (503), perform a short bounded wait and retry once
                 if response.status_code == 503:
-                    wait_time = response.json().get('estimated_time', 15) if response.headers.get('content-type', '').startswith('application/json') else 15
-                    wait_seconds = min(int(wait_time), 20)
+                    wait_time = response.json().get('estimated_time', 6) if response.headers.get('content-type', '').startswith('application/json') else 6
+                    wait_seconds = min(max(int(wait_time), 2), 8)
                     logger.info(f"Model is loading on HF. Waiting {wait_seconds}s before retry...")
                     time.sleep(wait_seconds)
-                    response = requests.post(api_url, headers=headers, json=payload, timeout=30)
+                    response = requests.post(api_url, headers=hf_headers, json=payload, timeout=20)
 
                 if response.status_code == 200:
                     output = response.json()
-                    inner = output[0] if isinstance(output, list) and isinstance(output[0], list) else output
-                    if isinstance(inner, list):
+                    inner = output[0] if isinstance(output, list) and output and isinstance(output[0], list) else output
+                    if isinstance(inner, list) and inner:
+                        parsed_any = False
                         for item in inner:
-                            label_idx = int(item['label'].split('_')[-1])
-                            if label_idx < 3:
+                            label_idx = _parse_hf_label_index(item.get('label'))
+                            if label_idx is not None and 0 <= label_idx < 3:
                                 confidences[label_idx] = float(item['score'])
-                        hf_success = True
-                        break
+                                parsed_any = True
+                        if parsed_any:
+                            hf_success = True
+                            break
                     else:
-                        logger.warning(f"Unexpected HF output format from {api_url}: {output}")
+                        logger.warning(f"Unexpected HF output format from {api_url}: {str(output)[:200]}")
                 else:
                     logger.warning(f"HF API {api_url} returned status {response.status_code}: {response.text[:200]}")
             except Exception as e:
@@ -359,7 +480,7 @@ def predict_defamatory(text):
         # Local Inference
         try:
             cleaned_text = clean_for_ai(text)
-            inputs = tokenizer(cleaned_text, return_tensors="pt", truncation=True, padding=True, max_length=128).to(device)
+            inputs = tokenizer(cleaned_text, return_tensors="pt", truncation=True, padding=True, max_length=256).to(device)
             with torch.no_grad():
                 outputs = model(**inputs)
                 prob = torch.nn.functional.softmax(outputs.logits, dim=-1)
@@ -374,10 +495,9 @@ def predict_defamatory(text):
     DEFAM_THRESHOLD = 0.25
     markers = extract_forensic_markers(text)
 
-    # If neural inference was unavailable (missing HF_TOKEN, cold start timeout, or connection error),
-    # run intelligent Lexicon / Heuristic Forensic Classification as fallback so user is never stranded
+    # Fallback heuristic ONLY if neural inference is unavailable — explicitly flagged via degraded_mode=True
     if not hf_success:
-        logger.info("Executing Lexicon Forensic Fallback classifier...")
+        logger.warning("Neural inference unavailable; executing degraded Lexicon Forensic Fallback classifier.")
         ncic_count = len(markers.get('ncic', []))
         sec_count = len(markers.get('security', []))
         defam_count = len(markers.get('defamatory', []))
@@ -399,22 +519,21 @@ def predict_defamatory(text):
         
     result_category = categories[top_class]
     flag = top_class > 0
-    markers = extract_forensic_markers(text)
     
     def generate_granular_justification(cat, score):
         cat_lower = cat.lower().replace(" ", "_")
         subjects = f" targeting {', '.join(markers['entities'] + markers['names'])}" if (markers['entities'] or markers['names']) else ""
         
         if cat_lower == "hate_speech":
-            if score > 0.40:
+            if score > HATE_THRESHOLD:
                 specifics = f" Critical markers: {', '.join(markers['ncic'] + markers['security'])}." if (markers['ncic'] or markers['security']) else ""
-                return f"High probability of incitement or prohibited speech patterns.{specifics}{subjects}"
-            return "Low-level discourse markers, below legal threshold."
+                return f"Elevated probability of incitement or prohibited speech patterns.{specifics}{subjects}"
+            return "Low-level discourse markers, below threshold."
         elif cat_lower == "defamatory":
-            if score > 0.35:
+            if score > DEFAM_THRESHOLD:
                 specifics = f" Markers: {', '.join(markers['defamatory'])}." if markers['defamatory'] else ""
-                return f"High probability of reputational harm.{specifics}{subjects}"
-            return "Suggestive sentiment, lacks definitive defamatory markers."
+                return f"Elevated offensive or potentially reputation-harming indicators.{specifics}{subjects}"
+            return "Suggestive sentiment, below threshold."
         if cat_lower == "safe":
             specifics = f" Found neutral markers: {', '.join(markers['safe'])}." if markers['safe'] else ""
             mentions = f" Discussing {', '.join(markers['hashtags'] + markers['entities'] + markers['names'])}." if (markers['entities'] or markers['names'] or markers['hashtags']) else ""
@@ -426,33 +545,46 @@ def predict_defamatory(text):
         "hate_speech": generate_granular_justification("Hate Speech", confidences[2])
     }
 
+    engine_name = 'HF-Cloud' if (use_hf and hf_success) else ('Lexicon-Fallback' if not hf_success else 'Local-AfroXLMR')
+    justification_text = all_justifications[result_category.lower().replace(" ", "_")]
+    if not hf_success:
+        justification_text = f"[Degraded Mode — Lexicon Fallback; Hugging Face model unreachable] {justification_text}"
+
     return {
         "is_defamatory": flag,
         "category": result_category,
         "confidence": confidences[top_class],
-        "justification": all_justifications[result_category.lower().replace(" ", "_")],
+        "degraded_mode": not hf_success,
+        "inference_engine": engine_name,
+        "justification": justification_text,
         "all_scores": {"safe": confidences[0], "defamatory": confidences[1], "hate_speech": confidences[2]},
         "all_justifications": all_justifications,
-        "technical_justification": f"{'HF-Cloud' if (use_hf and hf_success) else 'Lexicon-Fallback' if not hf_success else 'Local-AfroXLMR'} analyzed {len(text)} chars. Markers: {sum(len(v) for v in markers.values())}."
+        "technical_justification": f"{engine_name} analyzed {len(str(text or ''))} chars. Markers: {sum(len(v) for v in markers.values())}."
     }
+
+def _get_x_headers():
+    token = os.getenv("X_BEARER_TOKEN")
+    if not token:
+        return None
+    return {"Authorization": f"Bearer {token}"}
 
 bearer_token = os.getenv("X_BEARER_TOKEN")
 if not bearer_token:
-    logger.error("Missing X_BEARER_TOKEN in environment variables")
-    raise Exception("Missing X_BEARER_TOKEN")
-
-headers = {"Authorization": f"Bearer {bearer_token}"}
+    logger.warning("X_BEARER_TOKEN not set in environment; X fetch/search endpoints will return 503 until configured.")
+headers = {"Authorization": f"Bearer {bearer_token}"} if bearer_token else {}
 
 BREVO_API_KEY = os.getenv("BREVO_API_KEY")
 
 def send_forensic_email(email, token, email_type="activation"):
-    frontend_url = os.getenv("FRONTEND_URL", "https://chainforensix.com")
+    frontend_url = os.getenv("FRONTEND_URL", "https://chainforensix.com").rstrip('/')
     endpoint = 'activate' if email_type == 'activation' else 'reset-password'
     link = f"{frontend_url}/{endpoint}?token={token}"
 
     if not BREVO_API_KEY:
-        logger.warning(f"BREVO_API_KEY not set -- printing {email_type} link to console for local testing")
-        print(f"\n=== {email_type.upper()} LINK FOR {email} ===\n{link}\n========================================\n")
+        if os.getenv("FLASK_ENV") == "development" or not os.getenv("RENDER"):
+            logger.warning(f"BREVO_API_KEY not set — email delivery skipped in local mode for {email_type}")
+        else:
+            logger.error(f"BREVO_API_KEY not set in production — cannot send {email_type} email")
         return
     
     subject = "Activate Your ChainForensix Account" if email_type == "activation" else "Reset Your ChainForensix Password"
@@ -461,8 +593,9 @@ def send_forensic_email(email, token, email_type="activation"):
     footer_text = "If you didn't request this, please ignore this email."
 
     url = "https://api.brevo.com/v3/smtp/email"
+    sender_email = os.getenv("SENDER_EMAIL", "briannjoki619@gmail.com")
     payload = {
-        "sender": {"name": "ChainForensix Support", "email": "briannjoki619@gmail.com"},
+        "sender": {"name": "ChainForensix Support", "email": sender_email},
         "to": [{"email": email}],
         "subject": subject,
         "htmlContent": f"""
@@ -474,7 +607,7 @@ def send_forensic_email(email, token, email_type="activation"):
                 <p style="font-size: 16px; color: #475569; line-height: 1.6;">
                     Please click the button below to proceed with your {email_type}.
                 </p>
-                <a href="{link}" 
+                <a href="{html_lib.escape(link, quote=True)}" 
                    style="display: inline-block; margin: 30px 0; padding: 16px 32px; background: #06b6d4; color: white; text-decoration: none; font-weight: bold; font-size: 16px; border-radius: 8px;">
                     {button_text}
                 </a>
@@ -488,13 +621,13 @@ def send_forensic_email(email, token, email_type="activation"):
         """
     }
 
-    headers = {"accept": "application/json", "api-key": BREVO_API_KEY, "content-type": "application/json"}
+    brevo_headers = {"accept": "application/json", "api-key": BREVO_API_KEY, "content-type": "application/json"}
     try:
-        response = requests.post(url, json=payload, headers=headers)
+        response = requests.post(url, json=payload, headers=brevo_headers, timeout=15)
         if response.status_code in [200, 201]:
             logger.info(f"{email_type} email successfully sent to {email}")
         else:
-            logger.error(f"Brevo error {response.status_code}: {response.text}")
+            logger.error(f"Brevo error {response.status_code}: {response.text[:200]}")
     except Exception as e:
         logger.error(f"Failed to send {email_type} email: {e}")
 
@@ -505,19 +638,32 @@ try:
     import psycopg2
     HAS_PSYCOPG2 = True
 except ImportError:
+    psycopg2 = None
     HAS_PSYCOPG2 = False
+
+def _is_integrity_error(exc):
+    if isinstance(exc, sqlite3.IntegrityError):
+        return True
+    if HAS_PSYCOPG2 and psycopg2 is not None and isinstance(exc, psycopg2.IntegrityError):
+        return True
+    return False
 
 class PostgresCursorWrapper:
     def __init__(self, cursor):
         self.cursor = cursor
         self._lastrowid = None
 
+    def _format_query(self, query):
+        # Escape literal % (e.g. LIKE 'login_%') before converting ? placeholders to %s
+        return query.replace('%', '%%').replace('?', '%s')
+
     def execute(self, query, params=None):
-        formatted_query = query.replace('?', '%s')
+        formatted_query = self._format_query(query)
         clean_q = formatted_query.strip()
         if clean_q.upper().startswith('INSERT INTO') and 'RETURNING' not in clean_q.upper():
             q_returning = clean_q.rstrip(';') + ' RETURNING id'
             try:
+                self.cursor.execute('SAVEPOINT sp_insert_returning')
                 if params is None:
                     res = self.cursor.execute(q_returning)
                 else:
@@ -529,9 +675,15 @@ class PostgresCursorWrapper:
                         self._lastrowid = row[0]
                 except Exception:
                     self._lastrowid = None
+                self.cursor.execute('RELEASE SAVEPOINT sp_insert_returning')
                 return res
             except Exception:
-                pass
+                # Roll back ONLY the savepoint so PostgreSQL does not abort the outer transaction
+                try:
+                    self.cursor.execute('ROLLBACK TO SAVEPOINT sp_insert_returning')
+                    self.cursor.execute('RELEASE SAVEPOINT sp_insert_returning')
+                except Exception:
+                    pass
 
         if params is None:
             return self.cursor.execute(formatted_query)
@@ -540,7 +692,7 @@ class PostgresCursorWrapper:
         return self.cursor.execute(formatted_query, params)
 
     def executemany(self, query, seq_of_params):
-        formatted_query = query.replace('?', '%s')
+        formatted_query = self._format_query(query)
         return self.cursor.executemany(formatted_query, seq_of_params)
 
     def fetchone(self):
@@ -591,10 +743,17 @@ def get_db(db_path=None):
         pg_url = DATABASE_URL
         if pg_url.startswith('postgres://'):
             pg_url = pg_url.replace('postgres://', 'postgresql://', 1)
-        raw_conn = psycopg2.connect(pg_url)
+        raw_conn = psycopg2.connect(pg_url, connect_timeout=10)
         return PostgresConnectionWrapper(raw_conn)
     target = db_path if (db_path and db_path != 'forensic.db') else SQLITE_DB_PATH
-    return _orig_sqlite_connect(target)
+    conn = _orig_sqlite_connect(target, timeout=15.0)
+    try:
+        conn.execute('PRAGMA busy_timeout = 15000')
+        conn.execute('PRAGMA journal_mode = WAL')
+        conn.execute('PRAGMA foreign_keys = ON')
+    except Exception:
+        pass
+    return conn
 
 sqlite3.connect = get_db
 
@@ -716,13 +875,22 @@ def init_db():
             created_at TEXT,
             updated_at TEXT
         );
+        CREATE TABLE IF NOT EXISTS revoked_tokens (
+            jti TEXT PRIMARY KEY,
+            revoked_at TEXT NOT NULL
+        );
         ''')
         raw_conn.commit()
         cur.close()
         raw_conn.close()
         return
 
-    conn = _orig_sqlite_connect(SQLITE_DB_PATH)
+    conn = _orig_sqlite_connect(SQLITE_DB_PATH, timeout=15.0)
+    try:
+        conn.execute('PRAGMA journal_mode = WAL')
+        conn.execute('PRAGMA busy_timeout = 15000')
+    except Exception:
+        pass
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -861,6 +1029,11 @@ def init_db():
         created_at TEXT,
         updated_at TEXT
     )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS revoked_tokens (
+        jti TEXT PRIMARY KEY,
+        revoked_at TEXT NOT NULL
+    )''')
+    c.execute('PRAGMA table_info(users)')
     columns = [row[1] for row in c.fetchall()]
     if 'is_active' not in columns:
         c.execute('ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 0')
@@ -920,67 +1093,169 @@ def init_db():
     conn.commit()
     conn.close()
 
+_audit_lock = threading.Lock()
+
 def log_audit(user_id, action, details):
     """
-    Log a user action with tamper-evident hash chaining.
+    Log a user action with tamper-evident hash chaining (serialized across threads).
     """
+    conn = None
     try:
-        timestamp = datetime.now().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         ip_address = request.remote_addr if request else "unknown"
         
-        conn = sqlite3.connect('forensic.db')
-        c = conn.cursor()
-        
-        # Get the hash of the last entry to chain
-        c.execute('SELECT entry_hash FROM audit_logs ORDER BY id DESC LIMIT 1')
-        row = c.fetchone()
-        prev_hash = row[0] if row else "GENESIS_BLOCK"
-        
-        # Create hash of this entry
-        entry_data = f"{prev_hash}{user_id}{action}{details}{timestamp}{ip_address}"
-        entry_hash = hashlib.sha256(entry_data.encode('utf-8')).hexdigest()
-        
-        c.execute(
-            'INSERT INTO audit_logs (user_id, action, details, ip_address, timestamp, prev_hash, entry_hash) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?)',
-            (user_id, action, details, ip_address, timestamp, prev_hash, entry_hash)
-        )
-        conn.commit()
-        conn.close()
-        logger.info(f"Audit Log: User {user_id} - {action} - {details}")
+        with _audit_lock:
+            conn = sqlite3.connect('forensic.db')
+            c = conn.cursor()
+            
+            # Get the hash of the last entry to chain
+            c.execute('SELECT entry_hash FROM audit_logs ORDER BY id DESC LIMIT 1')
+            row = c.fetchone()
+            prev_hash = row[0] if row else "GENESIS_BLOCK"
+            
+            # Canonical JSON preimage prevents delimiter-collision ambiguity
+            entry_data = json.dumps(
+                [prev_hash, str(user_id), str(action), str(details), timestamp, str(ip_address)],
+                separators=(',', ':')
+            )
+            entry_hash = hashlib.sha256(entry_data.encode('utf-8')).hexdigest()
+            
+            c.execute(
+                'INSERT INTO audit_logs (user_id, action, details, ip_address, timestamp, prev_hash, entry_hash) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?)',
+                (user_id, action, details, ip_address, timestamp, prev_hash, entry_hash)
+            )
+            conn.commit()
+            conn.close()
+            conn = None
+        logger.info(f"Audit Log: User {user_id} - {action}")
     except Exception as e:
         logger.error(f"Audit Logging Failed: {e}")
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
-init_db()
+def _is_token_revoked(jti):
+    if not jti:
+        return False
+    conn = None
+    try:
+        conn = sqlite3.connect('forensic.db')
+        c = conn.cursor()
+        c.execute('SELECT 1 FROM revoked_tokens WHERE jti = ?', (jti,))
+        found = c.fetchone() is not None
+        conn.close()
+        return found
+    except Exception:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        return False
+
+def _revoke_token_jti(jti):
+    if not jti:
+        return
+    conn = None
+    try:
+        conn = sqlite3.connect('forensic.db')
+        c = conn.cursor()
+        c.execute('SELECT 1 FROM revoked_tokens WHERE jti = ?', (jti,))
+        if not c.fetchone():
+            c.execute(
+                'INSERT INTO revoked_tokens (jti, revoked_at) VALUES (?, ?)',
+                (jti, datetime.now(timezone.utc).isoformat())
+            )
+            conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.warning(f"Failed to revoke token JTI: {e}")
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+def _extract_request_token():
+    if 'token' in request.cookies:
+        return request.cookies.get('token')
+    auth_header = request.headers.get('Authorization', '')
+    if auth_header.startswith('Bearer '):
+        return auth_header.split(' ', 1)[1].strip()
+    return None
 
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = None
-
-        # Priority 1: httpOnly cookie (most secure)
-        if 'token' in request.cookies:
-            token = request.cookies.get('token')
-        # Priority 2: Authorization header (backward compatibility)
-        elif request.headers.get('Authorization', '').startswith('Bearer '):
-            token = request.headers.get('Authorization').split(' ')[1]
-
+        token = _extract_request_token()
         if not token:
             return jsonify({'error': 'Token is missing or invalid'}), 401
+        conn = None
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
+            # Reject single-purpose tokens (activation / password_reset) on authenticated routes
+            token_action = data.get('action')
+            if token_action and token_action != 'session':
+                return jsonify({'error': 'Invalid token purpose'}), 401
+            if _is_token_revoked(data.get('jti')):
+                return jsonify({'error': 'Token has been revoked. Please log in again.'}), 401
+
             current_user = data['user_id']
             conn = sqlite3.connect('forensic.db')
             c = conn.cursor()
-            c.execute('SELECT is_active FROM users WHERE id = ?', (current_user,))
+            c.execute('SELECT is_active, account_status, force_password_change, is_admin FROM users WHERE id = ?', (current_user,))
             result = c.fetchone()
             conn.close()
+            conn = None
+
             if not result or result[0] == 0:
                 return jsonify({'error': 'Account not activated. Please check your email for activation link.'}), 403
+            account_status = result[1] or 'active'
+            if account_status == 'suspended':
+                return jsonify({'error': 'Your account has been suspended. Contact admin for assistance.'}), 403
+            if account_status == 'pending':
+                return jsonify({'error': 'Your account is pending approval.'}), 403
+            force_pw_change = result[2] or 0
+            if force_pw_change == 1 and request.path not in ('/admin/change-password-force', '/logout'):
+                return jsonify({'error': 'Password change required before accessing this resource.', 'force_password_change': True}), 403
         except jwt.ExpiredSignatureError:
             return jsonify({'error': 'Token has expired'}), 401
         except Exception:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
             return jsonify({'error': 'Invalid token'}), 401
+        return f(current_user, *args, **kwargs)
+    return decorated
+
+def admin_required(f):
+    """Strict admin RBAC guard: validates JWT session AND verifies is_admin == 1 in DB."""
+    @wraps(f)
+    @token_required
+    def decorated(current_user, *args, **kwargs):
+        conn = None
+        try:
+            conn = sqlite3.connect('forensic.db')
+            c = conn.cursor()
+            c.execute('SELECT is_admin FROM users WHERE id = ?', (current_user,))
+            row = c.fetchone()
+            conn.close()
+            conn = None
+            if not row or row[0] != 1:
+                log_audit(current_user, "unauthorized_admin_access", f"Path: {request.path}")
+                return jsonify({'error': 'Administrator privileges required'}), 403
+        except Exception:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            return jsonify({'error': 'Authorization check failed'}), 500
         return f(current_user, *args, **kwargs)
     return decorated
 
@@ -995,17 +1270,25 @@ def expand_urls(text, urls):
 
 def validate_auth_input(username=None, password=None, email=None):
     if username is not None:
-        if len(username) < 3:
-            return "Username must be at least 3 characters long."
+        if len(username) < 3 or len(username) > 64:
+            return "Username must be between 3 and 64 characters long."
         if not re.match(r'^[a-zA-Z0-9_]+$', username):
             return "Username can only contain letters, numbers, and underscores."
     
     if password is not None:
-        if not re.match(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$', password):
+        if len(password.encode('utf-8')) > 72:
+            return "Password must be 72 bytes or fewer."
+        if (
+            len(password) < 8
+            or not re.search(r'[a-z]', password)
+            or not re.search(r'[A-Z]', password)
+            or not re.search(r'\d', password)
+            or not re.search(r'[^A-Za-z0-9\s]', password)
+        ):
             return "Password must be at least 8 characters long and include uppercase, lowercase, a number, and a special character."
     
     if email is not None:
-        if not re.match(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$', email):
+        if len(email) > 254 or not re.match(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$', email):
             return "Please provide a valid email address."
             
     return None
@@ -1013,10 +1296,10 @@ def validate_auth_input(username=None, password=None, email=None):
 @app.route('/register', methods=['POST'])
 @limiter.limit("3 per minute")
 def register():
-    data = request.get_json()
-    username = data.get('username', '').strip()
-    password = data.get('password', '')
-    email = data.get('email', '').strip()
+    data = request.get_json(silent=True) or {}
+    username = str(data.get('username') or '').strip()
+    password = str(data.get('password') or '')
+    email = str(data.get('email') or '').strip()
 
     if not username or not password or not email:
         return jsonify({'error': 'All fields are required.'}), 400
@@ -1025,14 +1308,14 @@ def register():
     if validation_error:
         return jsonify({'error': validation_error}), 400
 
-    hashed = hashpw(password.encode('utf-8'), gensalt())
-    password_history_json = json.dumps([hashed.decode('utf-8')])
+    hashed = hashpw(password.encode('utf-8'), gensalt()).decode('utf-8')
+    password_history_json = json.dumps([hashed])
     
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
     try:
         c.execute('INSERT INTO users (username, password, email, is_active, account_status, password_history, last_password_change, failed_attempts) VALUES (?, ?, ?, 0, ?, ?, ?, 0)', 
-                  (username, hashed, email, 'active', password_history_json, datetime.now().isoformat()))
+                  (username, hashed, email, 'active', password_history_json, datetime.now(timezone.utc).isoformat()))
         user_id = c.lastrowid
         if not user_id:
             c.execute('SELECT id FROM users WHERE username = ?', (username,))
@@ -1040,29 +1323,27 @@ def register():
             if row:
                 user_id = row[0]
         conn.commit()
+        conn.close()
         activation_token = jwt.encode({
             'user_id': user_id,
             'email': email,
+            'action': 'activation',
             'exp': datetime.now(timezone.utc) + timedelta(hours=1)
-        }, app.config['SECRET_KEY'])
+        }, app.config['SECRET_KEY'], algorithm='HS256')
         send_forensic_email(email, activation_token, email_type="activation")
-        conn.close()
+        log_audit(user_id or 0, "user_registered", f"Username: {username}")
         return jsonify({'message': 'Registration successful. Check your email to activate your account and start immediately.'}), 201
-    except sqlite3.IntegrityError:
-        conn.close()
-        return jsonify({'error': 'Registration could not be completed. Please try a different username or email.'}), 400
     except Exception as e:
         conn.close()
-        return jsonify({'error': str(e)}), 500
+        if _is_integrity_error(e):
+            return jsonify({'error': 'Registration could not be completed. Please try a different username or email.'}), 400
+        logger.error(f"Registration failed: {e}")
+        return jsonify({'error': 'Registration failed. Please try again.'}), 500
 
 @app.route('/captcha', methods=['GET'])
 def get_captcha():
     captcha_id, code = generate_captcha()
     return jsonify({'captcha_id': captcha_id, 'question': code}), 200
-
-@app.route('/health', methods=['GET'])
-def health_check():
-    return jsonify({'status': 'ok', 'service': 'ForensicToolProject API'}), 200
 
 @app.route('/activate', methods=['GET'])
 def activate():
@@ -1070,8 +1351,13 @@ def activate():
     if not token:
         return "<h2 style='color:red;'>Invalid activation link -- missing token</h2>", 400
 
+    conn = None
     try:
         data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
+        # Require explicit activation purpose (or legacy activation token carrying email without another action)
+        token_action = data.get('action')
+        if token_action and token_action != 'activation':
+            return "<h2 style='color:red;'>Invalid activation token</h2>", 400
         user_id = data.get('user_id')
         email = data.get('email')
 
@@ -1088,17 +1374,11 @@ def activate():
                 user_id = result[1]
 
         if not result:
-            c.execute('SELECT is_active, id FROM users WHERE is_active = 0 ORDER BY id DESC LIMIT 1')
-            result = c.fetchone()
-            if result:
-                user_id = result[1]
-
-        if not result:
             conn.close()
-            logger.warning(f"Activation failed: User ID {user_id} not found in database.")
-            return f"<h2 style='color:red;'>Invalid user (ID: {user_id}) - Please re-register or use the correct link</h2>", 400
+            logger.warning("Activation failed: account not found for token.")
+            return "<h2 style='color:red;'>Invalid activation link. Please re-register or request a new link.</h2>", 400
 
-        frontend_url = os.getenv('FRONTEND_URL', 'https://chainforensix.com')
+        frontend_url = html_lib.escape(os.getenv('FRONTEND_URL', 'https://chainforensix.com').rstrip('/'), quote=True)
         if result[0] == 1:
             conn.close()
             return f"""
@@ -1111,8 +1391,10 @@ def activate():
 
         c.execute('UPDATE users SET is_active = 1, account_status = ? WHERE id = ?', ('active', user_id))
         conn.commit()
-        logger.info(f"User ID {user_id} activated successfully")
         conn.close()
+        conn = None
+        log_audit(user_id, "account_activated", "Email activation completed")
+        logger.info(f"User ID {user_id} activated successfully")
 
         return f"""
         <div style="text-align:center; padding:50px; font-family:Arial;">
@@ -1125,13 +1407,19 @@ def activate():
     except jwt.ExpiredSignatureError:
         return "<h2 style='color:red;'>Activation link expired. Please request a new one from login page.</h2>", 400
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         logger.error(f"Activation failed: {e}")
-        return "<h2 style='color:red;'>Activation failed. Please try again.</h2>", 500
+        return "<h2 style='color:red;'>Activation failed. Please try again.</h2>", 400
 
 @app.route('/resend-activation', methods=['POST'])
+@limiter.limit("3 per minute")
 def resend_activation():
-    data = request.get_json()
-    email = data.get('email')
+    data = request.get_json(silent=True) or {}
+    email = str(data.get('email') or '').strip()
 
     if not email:
         return jsonify({'error': 'Email is required'}), 400
@@ -1142,21 +1430,21 @@ def resend_activation():
     user = c.fetchone()
     conn.close()
 
-    if not user:
-        return jsonify({'error': 'No inactive account found with this email'}), 404
+    if user:
+        token = jwt.encode({
+            'user_id': user[0],
+            'email': email,
+            'action': 'activation',
+            'exp': datetime.now(timezone.utc) + timedelta(hours=1)
+        }, app.config['SECRET_KEY'], algorithm='HS256')
+        send_forensic_email(email, token, email_type="activation")
 
-    token = jwt.encode({
-        'user_id': user[0],
-        'exp': datetime.now(timezone.utc) + timedelta(hours=1)
-    }, app.config['SECRET_KEY'])
-
-    send_forensic_email(email, token, email_type="activation")
-    return jsonify({'message': 'New activation link sent! Check your inbox and spam folder.'}), 200
+    return jsonify({'message': 'If an inactive account exists for that email, a new activation link has been sent.'}), 200
 
 @app.route('/forgot-password', methods=['POST'])
 @limiter.limit("3 per minute")
 def forgot_password():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     username = data.get('username')
     admin_recovery_key = data.get('admin_recovery_key')
     email = data.get('email')
@@ -1166,38 +1454,59 @@ def forgot_password():
 
     # Admin Recovery Flow (username + recovery key)
     if username and admin_recovery_key:
-        c.execute('SELECT id, is_admin, recovery_key_hash FROM users WHERE username = ?', (username,))
+        c.execute('SELECT id, is_admin, recovery_key_hash, failed_attempts, lockout_until FROM users WHERE username = ?', (username,))
         user = c.fetchone()
         
         if not user:
             conn.close()
             return jsonify({'error': 'Invalid username or recovery key.'}), 401
             
-        user_id, is_admin, recovery_key_hash = user[0], user[1], user[2]
+        user_id, is_admin, recovery_key_hash, failed_attempts, lockout_until = user[0], user[1], user[2], (user[3] or 0), user[4]
         
         if is_admin != 1:
             conn.close()
             return jsonify({'error': 'Standard accounts must reset via email link.'}), 403
+
+        if lockout_until:
+            try:
+                lockout_dt = datetime.fromisoformat(lockout_until)
+                now_cmp = datetime.now(timezone.utc) if lockout_dt.tzinfo else datetime.now()
+                if lockout_dt > now_cmp:
+                    conn.close()
+                    return jsonify({'error': 'Account temporarily locked due to too many failed attempts.'}), 403
+            except Exception:
+                pass
             
         if not recovery_key_hash:
             conn.close()
             return jsonify({'error': 'Recovery key has not been set. Please contact system support.'}), 400
             
-        # Verify recovery key
-        hashed_recovery = recovery_key_hash
-        if isinstance(hashed_recovery, str):
-            hashed_recovery = hashed_recovery.encode('utf-8')
+        hashed_recovery = recovery_key_hash.encode('utf-8') if isinstance(recovery_key_hash, str) else recovery_key_hash
             
-        if not checkpw(admin_recovery_key.encode('utf-8'), hashed_recovery):
+        if not checkpw(str(admin_recovery_key).encode('utf-8'), hashed_recovery):
+            new_fails = failed_attempts + 1
+            if new_fails >= MAX_FAILED_ATTEMPTS:
+                lock_until = (datetime.now(timezone.utc) + timedelta(minutes=LOCKOUT_MINUTES)).isoformat()
+                c.execute('UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?', (new_fails, lock_until, user_id))
+            else:
+                c.execute('UPDATE users SET failed_attempts = ? WHERE id = ?', (new_fails, user_id))
+            conn.commit()
             conn.close()
             log_audit(user_id, "admin_recovery_failed", "Invalid recovery key submitted")
             return jsonify({'error': 'Invalid username or recovery key.'}), 401
             
-        # Success: Reset admin password to default 'admin123'
-        admin_password = 'admin123'
-        hashed_password = hashpw(admin_password.encode('utf-8'), gensalt()).decode('utf-8')
+        # Generate a cryptographically random one-time temporary password (never reset to static 'admin123')
+        alphabet = string.ascii_letters + string.digits + "!@#$%^&*"
+        temp_password = (
+            secrets.choice(string.ascii_uppercase)
+            + secrets.choice(string.ascii_lowercase)
+            + secrets.choice(string.digits)
+            + secrets.choice("!@#$%^&*")
+            + ''.join(secrets.choice(alphabet) for _ in range(12))
+        )
+        hashed_password = hashpw(temp_password.encode('utf-8'), gensalt()).decode('utf-8')
         
-        # Clear recovery key hash and set force_password_change = 1
+        # Clear recovery key hash and enforce immediate password change
         c.execute('''
             UPDATE users 
             SET password = ?, 
@@ -1211,10 +1520,10 @@ def forgot_password():
         conn.commit()
         conn.close()
         
-        log_audit(user_id, "admin_recovery_success", "Password reset to default admin123")
+        log_audit(user_id, "admin_recovery_success", "One-time temporary password issued; forced change enabled")
         
         return jsonify({
-            'message': 'Administrator account reset successful. Please log in using the default credentials (admin / admin123) and save your new recovery key.'
+            'message': f'Administrator recovery verified. Sign in once with temporary password: {temp_password} (you will be forced to set a new password immediately).'
         }), 200
 
     # Standard User Flow (email-based)
@@ -1224,31 +1533,24 @@ def forgot_password():
 
     c.execute('SELECT id, is_admin FROM users WHERE email = ?', (email,))
     user = c.fetchone()
-    
-    if not user:
-        conn.close()
-        return jsonify({'message': 'If an account exists with this email, a reset link has been sent.'}), 200
-
-    user_id, is_admin = user[0], user[1]
-    if is_admin == 1:
-        conn.close()
-        return jsonify({'error': 'Administrator accounts must recover using username and Recovery Key.'}), 403
-
-    reset_token = jwt.encode({
-        'user_id': user_id,
-        'action': 'password_reset',
-        'exp': datetime.now(timezone.utc) + timedelta(hours=1)
-    }, app.config['SECRET_KEY'])
-
     conn.close()
     
-    send_forensic_email(email, reset_token, email_type="reset")
-    return jsonify({'message': 'A password reset link has been sent to your email.'}), 200
+    if user and user[1] != 1:
+        reset_token = jwt.encode({
+            'user_id': user[0],
+            'action': 'password_reset',
+            'jti': str(uuid.uuid4()),
+            'exp': datetime.now(timezone.utc) + timedelta(hours=1)
+        }, app.config['SECRET_KEY'], algorithm='HS256')
+        send_forensic_email(email, reset_token, email_type="reset")
+        log_audit(user[0], "password_reset_requested", "Reset link emailed")
+
+    return jsonify({'message': 'If a standard account exists with this email, a reset link has been sent.'}), 200
 
 @app.route('/reset-password', methods=['POST'])
 @limiter.limit("5 per minute")
 def reset_password():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     token = data.get('token')
     new_password = data.get('password')
 
@@ -1259,28 +1561,30 @@ def reset_password():
     if validation_error:
         return jsonify({'error': validation_error}), 400
 
+    conn = None
     try:
         decoded = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
         if decoded.get('action') != 'password_reset':
             return jsonify({'error': 'Invalid reset token'}), 400
+        jti = decoded.get('jti')
+        if jti and _is_token_revoked(jti):
+            return jsonify({'error': 'This reset link has already been used'}), 400
         
         user_id = decoded['user_id']
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
-        c.execute('SELECT password, password_history FROM users WHERE id = ?', (user_id,))
+        c.execute('SELECT password, password_history, account_status FROM users WHERE id = ?', (user_id,))
         row = c.fetchone()
         
         if not row:
             conn.close()
             return jsonify({'error': 'User not found'}), 404
 
-        old_password_hash, password_history = row[0], row[1]
+        old_password_hash, password_history, account_status = row[0], row[1], (row[2] or 'active')
+        if account_status == 'suspended':
+            conn.close()
+            return jsonify({'error': 'Account is suspended. Contact administrator.'}), 403
         
-        # Ensure password hash is bytes
-        if isinstance(old_password_hash, str):
-            old_password_hash = old_password_hash.encode('utf-8')
-            
-        # Check if new password matches any in history
         if password_history:
             try:
                 history_list = json.loads(password_history)
@@ -1290,53 +1594,59 @@ def reset_password():
                     if checkpw(new_password.encode('utf-8'), old_hash):
                         conn.close()
                         return jsonify({'error': 'New password cannot be any of your last 5 passwords.'}), 400
-            except:
+            except Exception:
                 pass
 
-        # Hash new password and update history
-        new_hash = hashpw(new_password.encode('utf-8'), gensalt())
+        new_hash_str = hashpw(new_password.encode('utf-8'), gensalt()).decode('utf-8')
         
-        # Update password history
-        if password_history:
-            try:
-                history_list = json.loads(password_history)
-                history_list.append(new_hash.decode('utf-8'))
-                # Keep only last N passwords
-                history_list = history_list[-PASSWORD_HISTORY_SIZE:]
-            except:
-                history_list = [new_hash.decode('utf-8')]
-        else:
-            history_list = [new_hash.decode('utf-8')]
-        
+        try:
+            history_list = json.loads(password_history) if password_history else []
+        except Exception:
+            history_list = []
+        history_list.append(new_hash_str)
+        history_list = history_list[-PASSWORD_HISTORY_SIZE:]
         new_history_json = json.dumps(history_list)
         
-        c.execute('UPDATE users SET password = ?, password_history = ?, last_password_change = ? WHERE id = ?', 
-                  (new_hash, new_history_json, datetime.now().isoformat(), user_id))
+        c.execute(
+            'UPDATE users SET password = ?, password_history = ?, last_password_change = ?, failed_attempts = 0, lockout_until = NULL WHERE id = ?', 
+            (new_hash_str, new_history_json, datetime.now(timezone.utc).isoformat(), user_id)
+        )
         conn.commit()
         conn.close()
+        conn = None
+        if jti:
+            _revoke_token_jti(jti)
+        log_audit(user_id, "password_reset_completed", "Password updated via reset token")
         
         return jsonify({'message': 'Password reset successful. You can now log in.'}), 200
 
     except jwt.ExpiredSignatureError:
         return jsonify({'error': 'Reset link expired'}), 400
-    except Exception as e:
+    except Exception:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         return jsonify({'error': 'Invalid reset link'}), 400
 
 @app.route('/login', methods=['POST'])
 @limiter.limit("5 per minute")
 def login():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     username = data.get('username', '')
     password = data.get('password', '')
     client_ip = request.remote_addr
 
-    # Input type validation -- prevents operator-based injection payloads
     if not isinstance(username, str) or not isinstance(password, str):
         return jsonify({'error': 'Invalid input format'}), 400
 
     if not username or not password:
         log_audit(0, "login_failed", "Empty credentials")
         return jsonify({'error': 'Username and password required'}), 400
+
+    if len(password.encode('utf-8')) > 72:
+        return jsonify({'error': 'Invalid username or password'}), 401
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
@@ -1347,7 +1657,6 @@ def login():
         conn.close()
         return jsonify({'error': 'Invalid username or password'}), 401
 
-    # Handle old database rows with fallback defaults
     user_id = user[0]
     stored_hash = user[1]
     is_active = user[2] if user[2] is not None else 0
@@ -1361,31 +1670,25 @@ def login():
     if lockout_until:
         try:
             lockout_time = datetime.fromisoformat(lockout_until)
-            if lockout_time > datetime.now():
-                remaining_seconds = int((lockout_time - datetime.now()).total_seconds())
-                log_audit(user_id, "login_blocked", f"Account locked, {remaining_seconds}s remaining")
+            now_cmp = datetime.now(timezone.utc) if lockout_time.tzinfo else datetime.now()
+            if lockout_time > now_cmp:
+                remaining_seconds = int((lockout_time - now_cmp).total_seconds())
                 conn.close()
+                log_audit(user_id, "login_blocked", f"Account locked, {remaining_seconds}s remaining")
                 return jsonify({'error': f'Too many failed attempts. Try again in {remaining_seconds} seconds.'}), 403
             else:
-                # Lockout expired, reset failed attempts
                 c.execute('UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?', (user_id,))
                 conn.commit()
-        except:
+        except Exception:
             pass
 
-    # Ensure password hash is bytes
-    hashed_pw = stored_hash
-    if isinstance(hashed_pw, str):
-        hashed_pw = hashed_pw.encode('utf-8')
+    hashed_pw = stored_hash.encode('utf-8') if isinstance(stored_hash, str) else stored_hash
 
     if not checkpw(password.encode('utf-8'), hashed_pw):
-        # Increment failed attempts
         new_failed_attempts = (failed_attempts or 0) + 1
         
-        if new_failed_attempts >= 5:
-            # Lock account for 15 minutes
-            lockout_duration = 15 * 60  # 15 minutes in seconds
-            lockout_until = (datetime.now() + timedelta(seconds=lockout_duration)).isoformat()
+        if new_failed_attempts >= MAX_FAILED_ATTEMPTS:
+            lockout_until = (datetime.now(timezone.utc) + timedelta(minutes=LOCKOUT_MINUTES)).isoformat()
             c.execute('UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?', 
                      (new_failed_attempts, lockout_until, user_id))
             conn.commit()
@@ -1396,12 +1699,11 @@ def login():
             c.execute('UPDATE users SET failed_attempts = ? WHERE id = ?', (new_failed_attempts, user_id))
             conn.commit()
             conn.close()
-            log_audit(user_id, "login_failed", f"Incorrect password, attempt {new_failed_attempts}/5")
+            log_audit(user_id, "login_failed", f"Incorrect password, attempt {new_failed_attempts}/{MAX_FAILED_ATTEMPTS}")
         return jsonify({'error': 'Invalid username or password'}), 401
 
-    # Password correct - reset failed attempts
     c.execute('UPDATE users SET failed_attempts = 0, lockout_until = NULL, last_login = ?, last_login_ip = ? WHERE id = ?', 
-              (datetime.now().isoformat(), client_ip, user_id))
+              (datetime.now(timezone.utc).isoformat(), client_ip, user_id))
     conn.commit()
     conn.close()
 
@@ -1409,7 +1711,6 @@ def login():
         log_audit(user_id, "login_failed", "Account not activated")
         return jsonify({'error': 'Account not activated. Please check your email for activation link.'}), 403
 
-    # Check account status for approval requirement
     if account_status == 'pending':
         log_audit(user_id, "login_failed", "Account pending admin approval")
         return jsonify({'error': 'Your account is pending approval. Please wait for admin to approve your registration.'}), 403
@@ -1417,12 +1718,13 @@ def login():
         log_audit(user_id, "login_failed", "Account suspended")
         return jsonify({'error': 'Your account has been suspended. Contact admin for assistance.'}), 403
 
-    # Generate JWT token with expiration
-    token_expiry = datetime.now() + timedelta(hours=SESSION_TIMEOUT_HOURS)
+    token_expiry = datetime.now(timezone.utc) + timedelta(hours=SESSION_TIMEOUT_HOURS)
     token = jwt.encode({
         'user_id': user_id,
         'username': username,
         'is_admin': is_admin,
+        'action': 'session',
+        'jti': str(uuid.uuid4()),
         'exp': token_expiry
     }, app.config['SECRET_KEY'], algorithm='HS256')
 
@@ -1437,40 +1739,74 @@ def login():
         'expires_in': SESSION_TIMEOUT_HOURS * 3600
     }), 200
 
+def _generate_unique_username(cursor, base_name):
+    cleaned = re.sub(r'[^a-zA-Z0-9_]', '_', str(base_name or 'user')).strip('_')[:40] or 'user'
+    candidate = cleaned
+    for _ in range(10):
+        cursor.execute('SELECT 1 FROM users WHERE username = ?', (candidate,))
+        if not cursor.fetchone():
+            return candidate
+        candidate = f"{cleaned[:32]}_{secrets.token_hex(3)}"
+    return f"user_{secrets.token_hex(6)}"
+
 @app.route('/google-login', methods=['POST'])
 @limiter.limit("5 per minute")
 def google_login():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     token = data.get('token')
     if not token:
         return jsonify({'error': 'Token is required'}), 400
 
+    conn = None
     try:
-        client_id = os.getenv('Client_ID')
+        client_id = os.getenv('Client_ID') or os.getenv('GOOGLE_CLIENT_ID')
         try:
             idinfo = id_token.verify_oauth2_token(token, google_requests.Request(), client_id)
+            if not idinfo.get('email_verified', False):
+                raise ValueError("Google email not verified")
         except ValueError:
-            import requests
-            resp = requests.get(f"https://www.googleapis.com/oauth2/v3/userinfo?access_token={token}")
+            # Access-token flow from @react-oauth/google: verify tokeninfo audience first when Client_ID is set
+            if client_id:
+                ti_resp = requests.get(
+                    "https://oauth2.googleapis.com/tokeninfo",
+                    params={"access_token": token},
+                    timeout=10
+                )
+                if ti_resp.status_code != 200:
+                    raise ValueError("Invalid Google access token")
+                ti_data = ti_resp.json()
+                if ti_data.get('aud') != client_id and ti_data.get('azp') != client_id:
+                    raise ValueError("Google token audience mismatch")
+            resp = requests.get(
+                "https://www.googleapis.com/oauth2/v3/userinfo",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10
+            )
             if resp.status_code != 200:
                 raise ValueError("Invalid Google token")
             idinfo = resp.json()
+            if idinfo.get('email_verified') is False:
+                raise ValueError("Google email not verified")
 
         email = idinfo.get('email')
-        username = idinfo.get('name') or email.split('@')[0]
+        if not email:
+            return jsonify({'error': 'Google account did not provide an email address'}), 400
+        preferred_name = idinfo.get('name') or email.split('@')[0]
 
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
-        c.execute('SELECT id, is_active, is_admin, account_status, force_password_change FROM users WHERE email = ?', (email,))
+        c.execute('SELECT id, username, is_active, is_admin, account_status, force_password_change FROM users WHERE email = ?', (email,))
         user = c.fetchone()
 
         if not user:
-            random_password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
-            hashed = hashpw(random_password.encode('utf-8'), gensalt())
-            password_history_json = json.dumps([hashed.decode('utf-8')])
+            username = _generate_unique_username(c, preferred_name)
+            random_password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(20))
+            hashed = hashpw(random_password.encode('utf-8'), gensalt()).decode('utf-8')
+            password_history_json = json.dumps([hashed])
+            now_iso = datetime.now(timezone.utc).isoformat()
             
-            c.execute('INSERT INTO users (username, password, email, is_active, account_status, password_history, last_password_change, failed_attempts) VALUES (?, ?, ?, 1, ?, ?, ?, 0)', 
-                      (username, hashed, email, 'active', password_history_json, datetime.now().isoformat()))
+            c.execute('INSERT INTO users (username, password, email, is_active, account_status, password_history, last_password_change, last_login, last_login_ip, failed_attempts) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 0)', 
+                      (username, hashed, email, 'active', password_history_json, now_iso, now_iso, request.remote_addr))
             user_id = c.lastrowid
             if not user_id:
                 c.execute('SELECT id FROM users WHERE email = ?', (email,))
@@ -1482,71 +1818,111 @@ def google_login():
             force_password_change = 0
         else:
             user_id = user[0]
-            is_active = user[1] if user[1] is not None else 0
-            is_admin = user[2] if user[2] is not None else 0
-            account_status = user[3] if user[3] and len(user) > 3 else 'active'
-            force_password_change = user[4] if len(user) > 4 and user[4] is not None else 0
+            username = user[1]
+            is_active = user[2] if user[2] is not None else 0
+            is_admin = user[3] if user[3] is not None else 0
+            account_status = user[4] if user[4] else 'active'
+            force_password_change = user[5] if user[5] is not None else 0
+
+            if is_admin == 1:
+                conn.close()
+                return jsonify({'error': 'Administrator accounts must sign in with password credentials.'}), 403
 
             if account_status != 'active' or is_active == 0:
                 conn.close()
                 return jsonify({'error': 'Account is inactive or pending approval'}), 403
 
+            c.execute('UPDATE users SET last_login = ?, last_login_ip = ? WHERE id = ?',
+                      (datetime.now(timezone.utc).isoformat(), request.remote_addr, user_id))
+            conn.commit()
+
         conn.close()
+        conn = None
 
         token_payload = {
             'user_id': user_id,
+            'username': username,
             'is_admin': bool(is_admin),
+            'action': 'session',
+            'jti': str(uuid.uuid4()),
             'exp': datetime.now(timezone.utc) + timedelta(hours=SESSION_TIMEOUT_HOURS)
         }
-        jwt_token = jwt.encode(token_payload, app.config['SECRET_KEY'])
+        jwt_token = jwt.encode(token_payload, app.config['SECRET_KEY'], algorithm='HS256')
+        log_audit(user_id, "google_login_success", f"IP: {request.remote_addr}")
         
         return jsonify({
             'message': 'Login successful',
             'token': jwt_token,
             'user_id': user_id,
+            'username': username,
             'is_admin': bool(is_admin),
             'force_password_change': bool(force_password_change),
             'expires_in': SESSION_TIMEOUT_HOURS * 3600
         }), 200
 
     except ValueError:
+        if conn is not None:
+            conn.close()
         return jsonify({'error': 'Invalid Google token'}), 401
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        if conn is not None:
+            conn.close()
+        logger.error(f"Google login error: {e}")
+        return jsonify({'error': 'Google login failed. Please try again.'}), 500
 
 @app.route('/facebook-login', methods=['POST'])
 @limiter.limit("5 per minute")
 def facebook_login():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     token = data.get('accessToken')
     if not token:
         return jsonify({'error': 'Token is required'}), 400
 
+    conn = None
     try:
-        resp = requests.get(f"https://graph.facebook.com/me?fields=id,name,email&access_token={token}")
+        fb_app_id = os.getenv('FACEBOOK_APP_ID')
+        fb_app_secret = os.getenv('FACEBOOK_APP_SECRET')
+        if fb_app_id and fb_app_secret:
+            dbg = requests.get(
+                "https://graph.facebook.com/debug_token",
+                params={"input_token": token, "access_token": f"{fb_app_id}|{fb_app_secret}"},
+                timeout=10
+            )
+            dbg_data = dbg.json().get('data', {}) if dbg.status_code == 200 else {}
+            if not dbg_data.get('is_valid') or str(dbg_data.get('app_id')) != str(fb_app_id):
+                return jsonify({'error': 'Invalid Facebook token'}), 401
+
+        resp = requests.get(
+            "https://graph.facebook.com/me",
+            params={"fields": "id,name,email"},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10
+        )
         if resp.status_code != 200:
             return jsonify({'error': 'Invalid Facebook token'}), 401
         
         fb_user = resp.json()
         email = fb_user.get('email')
         fb_id = fb_user.get('id')
-        username = fb_user.get('name') or (email.split('@')[0] if email else f"facebook_{fb_id}")
+        preferred_name = fb_user.get('name') or (email.split('@')[0] if email else f"facebook_{fb_id}")
 
         if not email:
             email = f"{fb_id}@facebook.local"
 
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
-        c.execute('SELECT id, is_active, is_admin, account_status, force_password_change FROM users WHERE email = ?', (email,))
+        c.execute('SELECT id, username, is_active, is_admin, account_status, force_password_change FROM users WHERE email = ?', (email,))
         user = c.fetchone()
 
         if not user:
-            random_password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
-            hashed = hashpw(random_password.encode('utf-8'), gensalt())
-            password_history_json = json.dumps([hashed.decode('utf-8')])
+            username = _generate_unique_username(c, preferred_name)
+            random_password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(20))
+            hashed = hashpw(random_password.encode('utf-8'), gensalt()).decode('utf-8')
+            password_history_json = json.dumps([hashed])
+            now_iso = datetime.now(timezone.utc).isoformat()
             
-            c.execute('INSERT INTO users (username, password, email, is_active, account_status, password_history, last_password_change, failed_attempts) VALUES (?, ?, ?, 1, ?, ?, ?, 0)', 
-                      (username, hashed, email, 'active', password_history_json, datetime.now().isoformat()))
+            c.execute('INSERT INTO users (username, password, email, is_active, account_status, password_history, last_password_change, last_login, last_login_ip, failed_attempts) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 0)', 
+                      (username, hashed, email, 'active', password_history_json, now_iso, now_iso, request.remote_addr))
             user_id = c.lastrowid
             if not user_id:
                 c.execute('SELECT id FROM users WHERE email = ?', (email,))
@@ -1558,23 +1934,37 @@ def facebook_login():
             force_password_change = 0
         else:
             user_id = user[0]
-            is_active = user[1] if user[1] is not None else 0
-            is_admin = user[2] if user[2] is not None else 0
-            account_status = user[3] if user[3] and len(user) > 3 else 'active'
-            force_password_change = user[4] if len(user) > 4 and user[4] is not None else 0
+            username = user[1]
+            is_active = user[2] if user[2] is not None else 0
+            is_admin = user[3] if user[3] is not None else 0
+            account_status = user[4] if user[4] else 'active'
+            force_password_change = user[5] if user[5] is not None else 0
+
+            if is_admin == 1:
+                conn.close()
+                return jsonify({'error': 'Administrator accounts must sign in with password credentials.'}), 403
 
             if account_status != 'active' or is_active == 0:
                 conn.close()
                 return jsonify({'error': 'Account is inactive or pending approval'}), 403
 
+            c.execute('UPDATE users SET last_login = ?, last_login_ip = ? WHERE id = ?',
+                      (datetime.now(timezone.utc).isoformat(), request.remote_addr, user_id))
+            conn.commit()
+
         conn.close()
+        conn = None
 
         token_payload = {
             'user_id': user_id,
+            'username': username,
             'is_admin': bool(is_admin),
+            'action': 'session',
+            'jti': str(uuid.uuid4()),
             'exp': datetime.now(timezone.utc) + timedelta(hours=SESSION_TIMEOUT_HOURS)
         }
-        jwt_token = jwt.encode(token_payload, app.config['SECRET_KEY'])
+        jwt_token = jwt.encode(token_payload, app.config['SECRET_KEY'], algorithm='HS256')
+        log_audit(user_id, "facebook_login_success", f"IP: {request.remote_addr}")
         
         return jsonify({
             'token': jwt_token,
@@ -1586,31 +1976,38 @@ def facebook_login():
         }), 200
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        if conn is not None:
+            conn.close()
+        logger.error(f"Facebook login error: {e}")
+        return jsonify({'error': 'Facebook login failed. Please try again.'}), 500
 
 # --- WebAuthn / Passkey Endpoints ---
 
-def get_rp_info():
-    rp_origin = request.headers.get('Origin')
-    if not rp_origin and request.referrer:
-        parsed = urlparse(request.referrer)
-        rp_origin = f"{parsed.scheme}://{parsed.netloc}"
-    if not rp_origin:
-        rp_origin = os.getenv('FRONTEND_URL', 'https://chainforensix.com')
-    rp_origin = rp_origin.rstrip('/')
-    rp_id = urlparse(rp_origin).hostname or 'chainforensix.com'
-    return rp_id, rp_origin
-
-def get_allowed_webauthn_origins(rp_origin):
+def get_allowed_webauthn_origins(rp_origin=None):
     origins = [
-        rp_origin,
         "https://chainforensix.com",
         "https://www.chainforensix.com",
         "https://forensic-tool-project.vercel.app",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000"
     ]
+    configured_frontend = (os.getenv('FRONTEND_URL') or '').rstrip('/')
+    if configured_frontend:
+        origins.append(configured_frontend)
+    if os.getenv("FLASK_ENV") == "development" or (not os.getenv("FLASK_ENV") and not os.getenv("RENDER")):
+        origins.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
     return list(set([o.rstrip('/') for o in origins if o]))
+
+def get_rp_info():
+    allowed = get_allowed_webauthn_origins()
+    req_origin = (request.headers.get('Origin') or '').rstrip('/')
+    if not req_origin and request.referrer:
+        parsed = urlparse(request.referrer)
+        req_origin = f"{parsed.scheme}://{parsed.netloc}".rstrip('/')
+    if req_origin in allowed:
+        rp_origin = req_origin
+    else:
+        rp_origin = os.getenv('FRONTEND_URL', 'https://chainforensix.com').rstrip('/')
+    rp_id = urlparse(rp_origin).hostname or 'chainforensix.com'
+    return rp_id, rp_origin
 
 @app.route('/passkey/register/start', methods=['POST'])
 @token_required
@@ -1681,14 +2078,14 @@ def passkey_register_finish(current_user):
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('SELECT challenge, user_id FROM webauthn_challenges WHERE challenge_id = ?', (challenge_id,))
+    c.execute('SELECT challenge, user_id, created_at FROM webauthn_challenges WHERE challenge_id = ?', (challenge_id,))
     row = c.fetchone()
     
     if not row:
         conn.close()
         return jsonify({'error': 'Challenge not found or expired'}), 400
         
-    expected_challenge, user_id = row
+    expected_challenge, user_id, created_at_val = row
     
     if user_id != user_id_current:
         conn.close()
@@ -1696,6 +2093,16 @@ def passkey_register_finish(current_user):
 
     c.execute('DELETE FROM webauthn_challenges WHERE challenge_id = ?', (challenge_id,))
     conn.commit()
+
+    if created_at_val:
+        try:
+            created_dt = created_at_val if isinstance(created_at_val, datetime) else datetime.fromisoformat(str(created_at_val).replace(' ', 'T'))
+            now_cmp = datetime.now(timezone.utc) if created_dt.tzinfo else datetime.now()
+            if (now_cmp - created_dt).total_seconds() > 600:
+                conn.close()
+                return jsonify({'error': 'Passkey challenge expired. Please try again.'}), 400
+        except Exception:
+            pass
 
     rp_id, rp_origin = get_rp_info()
     allowed_origins = get_allowed_webauthn_origins(rp_origin)
@@ -1717,16 +2124,17 @@ def passkey_register_finish(current_user):
                   (user_id, cred_id_str, pub_key_str, verification.sign_count))
         conn.commit()
         conn.close()
+        log_audit(user_id, "passkey_registered", "New passkey enrolled")
         
         return jsonify({'message': 'Passkey registered successfully'}), 200
     except InvalidRegistrationResponse as e:
         conn.close()
         logger.error(f"Passkey registration invalid: {e}")
-        return jsonify({'error': f'Registration failed: {str(e)}'}), 400
+        return jsonify({'error': 'Passkey registration verification failed.'}), 400
     except Exception as e:
         conn.close()
         logger.error(f"Passkey registration error: {e}")
-        return jsonify({'error': f'Registration failed: {str(e)}'}), 500
+        return jsonify({'error': 'Passkey registration failed.'}), 500
 
 
 @app.route('/passkey/login/start', methods=['POST'])
@@ -1753,13 +2161,13 @@ def passkey_login_start():
         return jsonify({"options": options_dict, "challenge_id": challenge_id}), 200
     except Exception as e:
         logger.error(f"Error in passkey_login_start: {e}")
-        return jsonify({'error': f'Failed to start passkey login: {str(e)}'}), 500
+        return jsonify({'error': 'Failed to start passkey login.'}), 500
 
 
 @app.route('/passkey/login/finish', methods=['POST'])
 @limiter.limit("5 per minute")
 def passkey_login_finish():
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     challenge_id = data.get('challenge_id')
     response_data = data.get('response')
 
@@ -1768,16 +2176,26 @@ def passkey_login_finish():
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('SELECT challenge FROM webauthn_challenges WHERE challenge_id = ?', (challenge_id,))
+    c.execute('SELECT challenge, created_at FROM webauthn_challenges WHERE challenge_id = ?', (challenge_id,))
     row = c.fetchone()
     
     if not row:
         conn.close()
         return jsonify({'error': 'Challenge not found or expired'}), 400
         
-    expected_challenge = row[0]
+    expected_challenge, created_at_val = row[0], row[1]
     c.execute('DELETE FROM webauthn_challenges WHERE challenge_id = ?', (challenge_id,))
     conn.commit()
+
+    if created_at_val:
+        try:
+            created_dt = created_at_val if isinstance(created_at_val, datetime) else datetime.fromisoformat(str(created_at_val).replace(' ', 'T'))
+            now_cmp = datetime.now(timezone.utc) if created_dt.tzinfo else datetime.now()
+            if (now_cmp - created_dt).total_seconds() > 600:
+                conn.close()
+                return jsonify({'error': 'Passkey challenge expired. Please try again.'}), 400
+        except Exception:
+            pass
 
     credential_id = response_data.get('id')
     if not credential_id:
@@ -1815,19 +2233,31 @@ def passkey_login_finish():
 
         c.execute('UPDATE webauthn_credentials SET sign_count = ? WHERE id = ?', (verification.new_sign_count, db_cred_id))
         
-        c.execute('SELECT id, username, is_active, is_admin, account_status, force_password_change FROM users WHERE id = ?', (user_id,))
+        c.execute('SELECT id, username, is_active, is_admin, account_status, force_password_change, lockout_until FROM users WHERE id = ?', (user_id,))
         user = c.fetchone()
         
         if not user:
             conn.close()
             return jsonify({'error': 'User not found'}), 401
             
-        uid, uname, is_active, is_admin, account_status, force_password_change = user
+        uid, uname, is_active, is_admin, account_status, force_password_change, lockout_until = user
+
+        if lockout_until:
+            try:
+                lockout_dt = datetime.fromisoformat(lockout_until)
+                now_cmp = datetime.now(timezone.utc) if lockout_dt.tzinfo else datetime.now()
+                if lockout_dt > now_cmp:
+                    conn.close()
+                    return jsonify({'error': 'Account temporarily locked. Please try again later.'}), 403
+            except Exception:
+                pass
         
         if account_status != 'active' or is_active == 0:
             conn.close()
             return jsonify({'error': 'Account is inactive or pending approval'}), 403
 
+        c.execute('UPDATE users SET last_login = ?, last_login_ip = ? WHERE id = ?',
+                  (datetime.now(timezone.utc).isoformat(), request.remote_addr, uid))
         conn.commit()
         conn.close()
         
@@ -1835,9 +2265,12 @@ def passkey_login_finish():
             'user_id': uid,
             'username': uname,
             'is_admin': bool(is_admin),
+            'action': 'session',
+            'jti': str(uuid.uuid4()),
             'exp': datetime.now(timezone.utc) + timedelta(hours=SESSION_TIMEOUT_HOURS)
         }
-        jwt_token = jwt.encode(token_payload, app.config['SECRET_KEY'])
+        jwt_token = jwt.encode(token_payload, app.config['SECRET_KEY'], algorithm='HS256')
+        log_audit(uid, "passkey_login_success", f"IP: {request.remote_addr}")
         
         return jsonify({
             'message': 'Passkey login successful',
@@ -1852,49 +2285,43 @@ def passkey_login_finish():
     except InvalidAuthenticationResponse as e:
         conn.close()
         logger.error(f"Passkey auth invalid: {e}")
-        return jsonify({'error': f'Authentication failed: {str(e)}'}), 401
+        return jsonify({'error': 'Passkey authentication failed.'}), 401
     except Exception as e:
         conn.close()
         logger.error(f"Passkey auth error: {e}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Passkey authentication failed.'}), 500
 
 @app.route('/search-x-posts', methods=['POST'])
 @token_required
 @limiter.limit("20 per hour")
 def search_x_posts(current_user):
-    data = request.get_json()
+    x_headers = _get_x_headers()
+    if not x_headers:
+        return jsonify({"error": "X API integration is not configured on the server."}), 503
+
+    data = request.get_json(silent=True) or {}
     query = data.get('query')
     exact_match = data.get('exact_match', False)
 
-    if not query:
+    if not query or not isinstance(query, str):
         return jsonify({"error": "Search query is required"}), 400
 
-    # Clean the query for X API compatibility
-    # Remove characters that break X search syntax
-    import re
     cleaned = query.strip()
-    # Remove URLs (they cause search issues)
     cleaned = re.sub(r'https?://\S+', '', cleaned)
-    # Remove special X search operators that could cause issues
     cleaned = re.sub(r'[&|!(){}[\]"\\]', ' ', cleaned)
-    # Collapse multiple spaces
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
 
     if not cleaned:
         return jsonify({"error": "Search query is empty after cleaning"}), 400
 
     if exact_match:
-        # For exact match: use first few distinctive words as search, then filter
         words = cleaned.split()
         search_terms = ' '.join(words[:5])
         safe_query = search_terms
         max_results = 100
     else:
-        # For general search: use the cleaned query as keywords (NO forced quotes)
-        # This allows partial and fuzzy matching
         words = cleaned.split()
         if len(words) > 8:
-            # For long queries, use first 8 words to stay within X limits
             safe_query = ' '.join(words[:8])
         else:
             safe_query = cleaned
@@ -1911,17 +2338,19 @@ def search_x_posts(current_user):
         f"&max_results={max_results}"
     )
 
-    response = requests.get(search_url, headers=headers)
+    try:
+        response = requests.get(search_url, headers=x_headers, timeout=15)
+    except requests.RequestException as req_err:
+        logger.error(f"X search network error: {req_err}")
+        return jsonify({"error": "X API request timed out or failed. Please try again."}), 502
 
     if response.status_code != 200:
-        logger.error(f"X search failed: {response.status_code} - {response.text}")
-        error_detail = response.text
-        # Provide user-friendly error messages
+        logger.error(f"X search failed: {response.status_code} - {response.text[:300]}")
         if response.status_code == 403:
             return jsonify({"error": "X API access denied. Your API plan may not include search. Check your X Developer Portal."}), 403
         elif response.status_code == 429:
             return jsonify({"error": "X API rate limit reached. Please wait a few minutes before searching again."}), 429
-        return jsonify({"error": "X search failed", "details": error_detail}), response.status_code
+        return jsonify({"error": "X search failed. Please try again later."}), response.status_code
 
     results = response.json()
     logger.info(f"X search response: result_count={results.get('meta', {}).get('result_count', 0)}")
@@ -1975,8 +2404,14 @@ def search_x_posts(current_user):
 @token_required
 @limiter.limit("20 per hour")
 def fetch_x_post(current_user):
+    post_id = 'unknown'
+    conn = None
     try:
-        data = request.get_json()
+        x_headers = _get_x_headers()
+        if not x_headers:
+            return jsonify({"error": "X API integration is not configured on the server."}), 503
+
+        data = request.get_json(silent=True) or {}
         raw_post_id = str(data.get('post_id') or '').strip()
         if not raw_post_id:
             return jsonify({"error": "X Post URL or numeric Post ID required"}), 400
@@ -1989,7 +2424,6 @@ def fetch_x_post(current_user):
         else:
             return jsonify({"error": "Invalid X Post URL or ID. Paste a full X status link or numeric Post ID."}), 400
 
-        # Request full context + entities + media + note_tweet for full long-form content
         url = (
             f"https://api.x.com/2/tweets/{post_id}?"
             f"expansions=author_id,attachments.media_keys,in_reply_to_user_id,referenced_tweets.id"
@@ -1997,9 +2431,12 @@ def fetch_x_post(current_user):
             f"&user.fields=username"
             f"&media.fields=media_key,type,url,preview_image_url,variants"
         )
-        response = requests.get(url, headers=headers)
+        response = requests.get(url, headers=x_headers, timeout=15)
         if response.status_code != 200:
-            return jsonify({"error": f"Failed to fetch post: {response.text}"}), response.status_code
+            logger.error(f"X API fetch error {response.status_code} for post {post_id}: {response.text[:300]}")
+            if response.status_code == 429:
+                return jsonify({"error": "X API rate limit reached. Please wait before trying again."}), 429
+            return jsonify({"error": f"Failed to fetch post (HTTP {response.status_code}). Verify the post exists and is public."}), response.status_code
 
         response_data = response.json()
         tweet_data = response_data.get('data', {})
@@ -2060,18 +2497,17 @@ def fetch_x_post(current_user):
         visual_data = process_visual_content(media_urls)
         visual_text = visual_data["text"]
         
-        # We ALWAYS require confirmation if there are images, even if no text was found
-        # This allows the user to see that the system "checked" the image.
-        requires_confirmation = len(media_urls) > 0
+        # Require visual confirmation only when OCR is available and images were checked
+        has_images = any(not _is_video_url(u) for u in media_urls)
+        requires_confirmation = has_images and visual_data["status"] != "service_unavailable"
         
         defamation_result = {"is_defamatory": False, "category": "Pending", "confidence": 0.0, "justification": "Awaiting human verification of media."}
         if not requires_confirmation:
             defamation_result = predict_defamatory(expanded_text)
         
-        logger.info(f"Defamation scan for post {post_id}: {defamation_result}")
+        logger.info(f"Defamation scan for post {post_id}: category={defamation_result.get('category')}, degraded={defamation_result.get('degraded_mode', False)}")
 
         metrics = tweet_data.get('public_metrics', {})
-        logger.info(f"Raw X metrics for {post_id}: {metrics}")
         post_data = {
             "id": post_id,
             "text": expanded_text,
@@ -2104,40 +2540,45 @@ def fetch_x_post(current_user):
         c.execute(
             'INSERT INTO fetched_evidence (user_id, post_id, content, author_username, created_at, media_urls, timestamp, verified, engagement, is_defamatory, category, confidence) '
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            (current_user, post_id, enc_content, enc_author, created_at, enc_media, datetime.now().isoformat(), None, enc_engagement, 1 if defamation_result.get('is_defamatory') else 0, defamation_result.get('category', 'Safe'), defamation_result.get('confidence', 0.0))
+            (current_user, post_id, enc_content, enc_author, created_at, enc_media, datetime.now(timezone.utc).isoformat(), None, enc_engagement, 1 if defamation_result.get('is_defamatory') else 0, defamation_result.get('category', 'Safe'), defamation_result.get('confidence', 0.0))
         )
         conn.commit()
         conn.close()
+        conn = None
 
         log_audit(current_user, "fetch_x_post", f"Post ID: {post_id}")
         return jsonify(post_data), 200
     except Exception as e:
-        logger.error(f"Error in fetch_x_post: {str(e)}")
-        log_audit(current_user, "fetch_x_post_failed", f"Post ID: {post_id}, Error: {str(e)}")
-        return jsonify({"error": f"Failed to fetch post. Check X API status: {str(e)}"}), 500
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        logger.error(f"Error in fetch_x_post (post_id={post_id}): {str(e)}")
+        log_audit(current_user, "fetch_x_post_failed", f"Post ID: {post_id}")
+        return jsonify({"error": "Failed to fetch post. Please check the URL/ID and try again."}), 500
 
 @app.route('/analyze-content', methods=['POST'])
 @token_required
 def analyze_content(current_user):
+    conn = None
     try:
-        data = request.get_json()
-        tweet_text = data.get('tweet_text', '')
-        visual_text = data.get('visual_text', '')
+        data = request.get_json(silent=True) or {}
+        tweet_text = str(data.get('tweet_text') or '')
+        visual_text = str(data.get('visual_text') or '')
+        post_id = str(data.get('post_id') or '').strip()
         
         if not tweet_text and not visual_text:
             return jsonify({"error": "No content provided for analysis"}), 400
         
-        # Combined analysis for the primary flag
         full_content = (tweet_text + "\n" + visual_text).strip()
         result = predict_defamatory(full_content)
         
-        # Attribution Logic: check where markers were found
         tweet_markers = extract_forensic_markers(tweet_text)
         visual_markers = extract_forensic_markers(visual_text)
         
         source = "Combined"
         if result['is_defamatory']:
-            # Determine primary offender
             tweet_score = len(tweet_markers['ncic']) + len(tweet_markers['defamatory'])
             visual_score = len(visual_markers['ncic']) + len(visual_markers['defamatory'])
             
@@ -2152,69 +2593,166 @@ def analyze_content(current_user):
         
         result['evidence_source'] = source
         
-        # Update the is_defamatory flag in the database after human verification
-        try:
-            conn = sqlite3.connect('forensic.db')
-            c = conn.cursor()
-            # Find the most recent fetch for this user/content to update the flag
-            # Note: In a more robust system, we'd pass the DB internal ID here
-            # But since content is encrypted, we'll log the intention for now.
-            # For this MVP, we'll assume the flag is set correctly during fetch or should be updated via specific ID.
-            logger.info(f"Verified is_defamatory: {result['is_defamatory']} for user {current_user}")
-            # If we had a fetched_id, we would do:
-            # c.execute('UPDATE fetched_evidence SET is_defamatory = ? WHERE id = ?', (1 if result['is_defamatory'] else 0, fetched_id))
-            conn.commit()
-            conn.close()
-        except Exception as db_e:
-            logger.error(f"Failed to update defamation flag: {db_e}")
+        # Persist the verified classification back to fetched_evidence when post_id is provided
+        if post_id:
+            try:
+                conn = sqlite3.connect('forensic.db')
+                c = conn.cursor()
+                c.execute(
+                    'SELECT id FROM fetched_evidence WHERE user_id = ? AND post_id = ? ORDER BY id DESC LIMIT 1',
+                    (current_user, post_id)
+                )
+                row = c.fetchone()
+                if row:
+                    c.execute(
+                        'UPDATE fetched_evidence SET is_defamatory = ?, category = ?, confidence = ? WHERE id = ?',
+                        (1 if result['is_defamatory'] else 0, result.get('category', 'Safe'), float(result.get('confidence', 0.0)), row[0])
+                    )
+                    conn.commit()
+                conn.close()
+                conn = None
+            except Exception as db_e:
+                logger.error(f"Failed to update defamation flag: {db_e}")
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    conn = None
 
-        log_audit(current_user, "analyze_content", f"Source: {source}")
+        log_audit(current_user, "analyze_content", f"Source: {source}, Post: {post_id or 'inline'}")
         return jsonify(result), 200
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         logger.error(f"Analysis error: {e}")
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Content analysis failed. Please try again."}), 500
+
+def _normalize_hex_hash(h):
+    if not h or not isinstance(h, str):
+        return ''
+    cleaned = h.strip().lower()
+    return cleaned[2:] if cleaned.startswith('0x') else cleaned
 
 @app.route('/store-evidence', methods=['POST'])
 @token_required
 @limiter.limit("20 per hour")
 def store_evidence_endpoint(current_user):
+    conn = None
     try:
-        data = request.get_json()
-        logger.info(f"Received data for storage: {data}")
+        data = request.get_json(silent=True) or {}
         evidence_data = data.get('evidence')
         if not evidence_data:
-            logger.error("Evidence data is required")
             return jsonify({"error": "Evidence data is required"}), 400
 
         if isinstance(evidence_data, str):
-            evidence_data = json.loads(evidence_data)
+            try:
+                evidence_data = json.loads(evidence_data)
+            except Exception:
+                return jsonify({"error": "Invalid evidence JSON payload"}), 400
 
-        defamation = evidence_data.get("defamation", {"is_defamatory": False, "confidence": 0.0})
-        
+        if not isinstance(evidence_data, dict):
+            return jsonify({"error": "Invalid evidence format"}), 400
+
+        post_id = str(evidence_data.get("id") or "").strip()
+        if not post_id:
+            return jsonify({"error": "Post ID is required to anchor evidence"}), 400
+
+        # Server-side integrity guard: require a server-fetched record owned by current_user
+        conn = sqlite3.connect('forensic.db')
+        c = conn.cursor()
+        c.execute(
+            'SELECT content, author_username, created_at, media_urls, engagement, category, confidence, is_defamatory '
+            'FROM fetched_evidence WHERE user_id = ? AND post_id = ? ORDER BY id DESC LIMIT 1',
+            (current_user, post_id)
+        )
+        fetched_row = c.fetchone()
+
+        # Prevent duplicate anchoring of the same post by the same user
+        c.execute(
+            'SELECT evidence_id, tx_hash, eth_tx_hash FROM stored_evidence WHERE user_id = ? AND post_id = ? ORDER BY id DESC LIMIT 1',
+            (current_user, post_id)
+        )
+        existing_stored = c.fetchone()
+        conn.close()
+        conn = None
+
+        if existing_stored:
+            existing_eth = existing_stored[2]
+            return jsonify({
+                "evidence_id": existing_stored[0],
+                "tx_hash": existing_stored[1],
+                "eth_tx_hash": existing_eth,
+                "etherscan_url": f"https://sepolia.etherscan.io/tx/{existing_eth}" if existing_eth else "",
+                "status": "already_stored"
+            }), 200
+
+        if not fetched_row:
+            log_audit(current_user, "store_evidence_rejected", f"Unfetched post_id: {post_id}")
+            return jsonify({"error": "Evidence must be fetched via ChainForensix before anchoring to the blockchain."}), 400
+
+        # Use server-verified canonical tweet fields (prevents client-side evidence fabrication)
+        server_content = decrypt_field(fetched_row[0]) or ""
+        server_author = decrypt_field(fetched_row[1]) or ""
+        server_created_at = fetched_row[2] or datetime.now(timezone.utc).isoformat()
+        try:
+            server_media_urls = json.loads(decrypt_field(fetched_row[3])) if fetched_row[3] else []
+        except Exception:
+            server_media_urls = []
+        try:
+            server_engagement = json.loads(decrypt_field(fetched_row[4])) if fetched_row[4] else {}
+        except Exception:
+            server_engagement = {}
+
+        # Preserve optional human-verified visual OCR addendum without allowing alteration of primary tweet text
+        client_text = str(evidence_data.get("content") or "")
+        final_content = server_content
+        if "\n[Visual Content]:" in client_text:
+            visual_part = client_text.split("\n[Visual Content]:", 1)[1].strip()[:2000]
+            if visual_part:
+                final_content = f"{server_content}\n[Visual Content]: {visual_part}"
+
+        defamation = evidence_data.get("defamation") if isinstance(evidence_data.get("defamation"), dict) else {}
         valid_categories = ["Safe", "Defamatory", "Hate Speech"]
-        defamation_category = defamation.get("category", "Safe")
+        server_cat = fetched_row[5] if fetched_row[5] in valid_categories else None
+        defamation_category = server_cat or defamation.get("category", "Safe")
         if defamation_category not in valid_categories:
             defamation_category = "Safe"
-        defamation["category"] = defamation_category
+
+        try:
+            confidence_val = float(fetched_row[6] if server_cat else defamation.get("confidence", 0.0))
+        except (TypeError, ValueError):
+            confidence_val = 0.0
+        confidence_val = max(0.0, min(1.0, confidence_val))
+
+        sanitized_defamation = {
+            "is_defamatory": defamation_category != "Safe",
+            "category": defamation_category,
+            "confidence": confidence_val,
+            "justification": str(defamation.get("justification") or "Forensic classification recorded.")[:1000]
+        }
 
         evidence_for_blockchain = {
-            "post_id": evidence_data.get("id", "0"),
-            "created_at": evidence_data.get("created_at", datetime.now().isoformat()),
+            "post_id": post_id,
+            "created_at": server_created_at,
             "investigator": str(current_user),
-            "text": evidence_data.get("content", ""),
-            "author_username": evidence_data.get("author_username", ""),
-            "platform": evidence_data.get("platform", "Twitter"), # Default to Twitter for now
-            "media_urls": evidence_data.get("media_urls", []),
-            "engagement": evidence_data.get("engagement", {}), 
-            "defamation": defamation
+            "text": final_content,
+            "author_username": server_author,
+            "platform": "Twitter/X",
+            "media_urls": server_media_urls,
+            "engagement": server_engagement,
+            "defamation": sanitized_defamation
         }
-        logger.info(f"Sending to blockchain: {evidence_for_blockchain}")
+        logger.info(f"Anchoring verified post_id={post_id} for user={current_user} (len={len(final_content)})")
 
         result = store_evidence(evidence_for_blockchain)
         if not result or result.get('evidence_id') == -1:
-            err_msg = result.get('error', 'Unknown failure')
-            logger.error(f"Failed to store evidence: {err_msg}")
-            log_audit(current_user, "store_evidence_failed", f"Evidence: {evidence_data.get('id','')}, Error: {err_msg}")
+            err_msg = result.get('error', 'Unknown failure') if result else 'Blockchain service unavailable'
+            logger.error(f"Failed to store evidence for post {post_id}: {err_msg}")
+            log_audit(current_user, "store_evidence_failed", f"Post: {post_id}")
             return jsonify({"error": f"Blockchain storage failed: {err_msg}"}), 503 if "unavailable" in err_msg.lower() else 500
 
         tx_hash = result['tx_hash']
@@ -2225,10 +2763,17 @@ def store_evidence_endpoint(current_user):
         c = conn.cursor()
         c.execute(
             'INSERT INTO stored_evidence (user_id, evidence_id, tx_hash, eth_tx_hash, post_id, timestamp) VALUES (?, ?, ?, ?, ?, ?)',
-            (current_user, str(evidence_id), tx_hash, eth_tx_hash, evidence_data.get("id"), datetime.now().isoformat())
+            (current_user, str(evidence_id), tx_hash, eth_tx_hash, post_id, datetime.now(timezone.utc).isoformat())
         )
+        # Update fetched_evidence stored text if visual OCR addendum was confirmed so hash verification matches full content
+        if final_content != server_content:
+            c.execute(
+                'UPDATE fetched_evidence SET content = ?, category = ?, confidence = ?, is_defamatory = ? WHERE user_id = ? AND post_id = ?',
+                (encrypt_field(final_content), defamation_category, confidence_val, 1 if defamation_category != 'Safe' else 0, current_user, post_id)
+            )
         conn.commit()
         conn.close()
+        conn = None
 
         log_audit(current_user, "store_evidence_success", f"ID: {evidence_id}, TX: {tx_hash}")
         etherscan_url = f"https://sepolia.etherscan.io/tx/{eth_tx_hash}"
@@ -2240,14 +2785,20 @@ def store_evidence_endpoint(current_user):
             "status": result.get("status", "confirmed")
         }), 200
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         logger.error(f"Error storing evidence: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Failed to store evidence on blockchain."}), 500
 
 @app.route('/get-evidence', methods=['POST'])
 @token_required
 def get_evidence_endpoint(current_user):
+    conn = None
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         evidence_id = data.get('evidence_id')
         if evidence_id is None or not str(evidence_id).isdigit():
             return jsonify({"error": "Valid evidence ID is required"}), 400
@@ -2262,8 +2813,6 @@ def get_evidence_endpoint(current_user):
         if on_chain_investigator == str(current_user):
             is_authorized = True
         else:
-            # Fallback: check if the local DB has this evidence linked to this user
-            # Useful for evidence stored before the investigator ID fix (e.g. legacy ID "2")
             try:
                 conn = sqlite3.connect('forensic.db')
                 c = conn.cursor()
@@ -2271,16 +2820,18 @@ def get_evidence_endpoint(current_user):
                 row = c.fetchone()
                 if row and str(row[0]) == str(current_user):
                     is_authorized = True
-                    logger.info(f"Authorized via local DB fallback (Blockchain ID: {on_chain_investigator}, User: {current_user})")
                 conn.close()
+                conn = None
             except Exception as e:
                 logger.error(f"Fallback auth check failed: {e}")
+                if conn is not None:
+                    conn.close()
+                    conn = None
 
         if not is_authorized:
             log_audit(current_user, "unauthorized_retrieval_attempt", f"Evidence ID: {evidence_id}")
-            return jsonify({"error": f"Unauthorized: You do not have permission to view this evidence (Blockchain ID: {on_chain_investigator})"}), 403
+            return jsonify({"error": "Unauthorized: You do not have permission to view this evidence."}), 403
 
-        # Integrity Verification Logic
         on_chain_hash = evidence.get('hash', '')
         content = evidence.get('content', '')
         author = evidence.get('author_username', '')
@@ -2294,39 +2845,55 @@ def get_evidence_endpoint(current_user):
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
         
-        # 1. Find the local post_id linked to this evidence_id
-        c.execute('SELECT post_id FROM stored_evidence WHERE evidence_id = ? LIMIT 1', (str(evidence_id),))
+        c.execute('SELECT post_id FROM stored_evidence WHERE evidence_id = ? AND user_id = ? LIMIT 1', (str(evidence_id), current_user))
         stored_row = c.fetchone()
+        if not stored_row:
+            c.execute('SELECT post_id FROM stored_evidence WHERE evidence_id = ? LIMIT 1', (str(evidence_id),))
+            stored_row = c.fetchone()
         
-        if stored_row:
+        if stored_row and stored_row[0]:
             post_id = stored_row[0]
-            # 2. Get the full metadata from the original fetch
-            c.execute('SELECT engagement FROM fetched_evidence WHERE post_id = ? LIMIT 1', (post_id,))
+            c.execute('SELECT content, engagement FROM fetched_evidence WHERE post_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1', (post_id, current_user))
             fetch_row = c.fetchone()
-            if fetch_row and fetch_row[0]:
-                try:
-                    engagement_data = json.loads(decrypt_field(fetch_row[0]))
-                except Exception:
-                    engagement_data = {}
+            local_full_content = None
+            if fetch_row:
+                if fetch_row[0]:
+                    local_full_content = decrypt_field(fetch_row[0])
+                if fetch_row[1]:
+                    try:
+                        engagement_data = json.loads(decrypt_field(fetch_row[1]))
+                    except Exception:
+                        engagement_data = {}
 
-            # 3. Recalculate hash for verification
-            calculated_hash = generate_evidence_hash(content, author, post_id, timestamp)
-            if calculated_hash == on_chain_hash:
+            # Verify against full local content first (handles >1000-char on-chain truncation), then fallback to on-chain content
+            norm_on_chain = _normalize_hex_hash(on_chain_hash)
+            candidates = [c_txt for c_txt in (local_full_content, content) if c_txt]
+            matched_hash = None
+            for cand_text in candidates:
+                h_val = generate_evidence_hash(cand_text, author, post_id, timestamp)
+                if h_val and _normalize_hex_hash(h_val) == norm_on_chain:
+                    matched_hash = f"0x{_normalize_hex_hash(h_val)}"
+                    break
+                if calculated_hash is None and h_val:
+                    calculated_hash = f"0x{_normalize_hex_hash(h_val)}"
+
+            if matched_hash:
+                calculated_hash = matched_hash
                 is_verified = True
                 verification_status = "verified"
-                c.execute('UPDATE fetched_evidence SET verified = 1 WHERE post_id = ?', (post_id,))
+                c.execute('UPDATE fetched_evidence SET verified = 1 WHERE post_id = ? AND user_id = ?', (post_id, current_user))
             else:
                 verification_status = "tampered"
-                c.execute('UPDATE fetched_evidence SET verified = 0 WHERE post_id = ?', (post_id,))
+                c.execute('UPDATE fetched_evidence SET verified = 0 WHERE post_id = ? AND user_id = ?', (post_id, current_user))
 
         c.execute(
             'INSERT INTO requests_log (user_id, request_type, timestamp) VALUES (?, ?, ?)',
-            (current_user, 'retrieval', datetime.now().isoformat())
+            (current_user, 'retrieval', datetime.now(timezone.utc).isoformat())
         )
         conn.commit()
         conn.close()
+        conn = None
 
-        # Reconstruction of the defamation object for UI compatibility
         defamation_data = {
             "is_defamatory": evidence.get('category') != 'Safe',
             "category": evidence.get('category', 'Safe'),
@@ -2342,7 +2909,7 @@ def get_evidence_endpoint(current_user):
             "investigator": evidence.get('investigator', ''),
             "created_at": timestamp,
             "media_urls": evidence.get('mediaUrls', []),
-            "engagement": evidence.get('engagement', engagement_data), # Prioritize on-chain engagement
+            "engagement": evidence.get('engagement') or engagement_data,
             "defamation": defamation_data,
             "verification": {
                 "is_verified": is_verified,
@@ -2355,72 +2922,104 @@ def get_evidence_endpoint(current_user):
         log_audit(current_user, "retrieve_evidence_by_id", f"Evidence ID: {evidence_id}")
         return jsonify({"evidence_id": evidence_id, "data": evidence_data}), 200
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         logger.error(f"Failed to retrieve evidence: {str(e)}")
-        return jsonify({"error": f"Failed to retrieve evidence: {str(e)}"}), 500
+        return jsonify({"error": "Failed to retrieve evidence."}), 500
 
 @app.route('/retrieve-evidence', methods=['POST'])
 @token_required
 def retrieve_evidence(current_user):
+    conn = None
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         tx_hash = data.get('transaction_hash')
-        if not tx_hash:
+        if not tx_hash or not isinstance(tx_hash, str):
             return jsonify({"error": "Transaction hash is required"}), 400
 
-        normalized_tx_hash = tx_hash if tx_hash.startswith('0x') else f'0x{tx_hash}'
+        normalized_tx_hash = tx_hash.strip()
+        if not normalized_tx_hash.startswith('0x'):
+            normalized_tx_hash = f'0x{normalized_tx_hash}'
         if len(normalized_tx_hash) != 66 or not re.match(r'^0x[0-9a-fA-F]{64}$', normalized_tx_hash):
             return jsonify({"error": "Invalid transaction hash format"}), 400
 
-        # Check if this is an Ethereum transaction hash stored in our local DB
-        # This allows users to search by the transaction hash they see in their wallet
+        # Resolve local mapping (eth_tx_hash -> contract tx_hash, and local stored_evidence row)
         lookup_hash = normalized_tx_hash
+        local_stored_row = None
         try:
             conn = sqlite3.connect('forensic.db')
             c = conn.cursor()
-            c.execute('SELECT tx_hash FROM stored_evidence WHERE eth_tx_hash = ? LIMIT 1', (normalized_tx_hash,))
-            row = c.fetchone()
-            if row and row[0]:
-                lookup_hash = row[0]
-                logger.info(f"Mapping Ethereum TX hash {normalized_tx_hash} to contract hash {lookup_hash}")
+            c.execute(
+                'SELECT user_id, evidence_id, tx_hash, eth_tx_hash, post_id FROM stored_evidence WHERE eth_tx_hash = ? OR tx_hash = ? LIMIT 1',
+                (normalized_tx_hash, normalized_tx_hash)
+            )
+            local_stored_row = c.fetchone()
+            if local_stored_row and local_stored_row[2]:
+                lookup_hash = local_stored_row[2]
             conn.close()
+            conn = None
         except Exception as db_err:
             logger.warning(f"Database lookup failed during hash normalization: {str(db_err)}")
+            if conn is not None:
+                conn.close()
+                conn = None
 
         evidence = get_evidence_by_tx_hash(lookup_hash)
         if not evidence:
             return jsonify({"error": "Evidence not found for transaction hash"}), 404
+
+        # Guard against deployed Solidity default-0 mapping bug (unknown txHash returning evidenceArray[0])
+        evidence_id = evidence.get('evidence_id', '')
+        if str(evidence_id) == '0':
+            if local_stored_row is None:
+                # No DB record matches this hash — verify whether DB has a DIFFERENT hash recorded for ID 0
+                conn = sqlite3.connect('forensic.db')
+                c = conn.cursor()
+                c.execute('SELECT tx_hash, eth_tx_hash FROM stored_evidence WHERE evidence_id = ? LIMIT 1', ('0',))
+                zero_row = c.fetchone()
+                conn.close()
+                conn = None
+                if zero_row and normalized_tx_hash.lower() not in (str(zero_row[0] or '').lower(), str(zero_row[1] or '').lower()):
+                    return jsonify({"error": "Evidence not found for transaction hash"}), 404
+
+        on_chain_hash = evidence.get('hash', '')
+        content = evidence.get('content', '')
+        author = evidence.get('author_username', '')
+        timestamp = evidence.get('timestamp', '')
 
         # Privacy Authorization Check
         is_authorized = False
         on_chain_investigator = str(evidence.get('investigator', ''))
         if on_chain_investigator == str(current_user):
             is_authorized = True
+        elif local_stored_row and str(local_stored_row[0]) == str(current_user):
+            is_authorized = True
         else:
-            # Fallback: check against local DB using the evidence hash
             try:
                 conn = sqlite3.connect('forensic.db')
                 c = conn.cursor()
-                # On-chain 'hash' is stored in localDB 'tx_hash' column
-                c.execute('SELECT user_id FROM stored_evidence WHERE tx_hash = ? LIMIT 1', (on_chain_hash,))
+                c.execute(
+                    'SELECT user_id FROM stored_evidence WHERE tx_hash = ? OR eth_tx_hash = ? OR evidence_id = ? LIMIT 1',
+                    (lookup_hash, normalized_tx_hash, str(evidence_id))
+                )
                 row = c.fetchone()
                 if row and str(row[0]) == str(current_user):
                     is_authorized = True
-                    logger.info(f"Authorized TX via local DB fallback (Blockchain ID: {on_chain_investigator}, User: {current_user})")
                 conn.close()
+                conn = None
             except Exception as e:
                 logger.error(f"Fallback TX auth check failed: {e}")
+                if conn is not None:
+                    conn.close()
+                    conn = None
 
         if not is_authorized:
             log_audit(current_user, "unauthorized_retrieval_attempt", f"TX: {normalized_tx_hash}")
-            return jsonify({"error": f"Unauthorized: You do not have permission to view this evidence (Blockchain ID: {on_chain_investigator})"}), 403
+            return jsonify({"error": "Unauthorized: You do not have permission to view this evidence."}), 403
 
-        # Integrity Verification Logic
-        on_chain_hash = evidence.get('hash', '')
-        content = evidence.get('content', '')
-        author = evidence.get('author_username', '')
-        timestamp = evidence.get('timestamp', '')
-        evidence_id = evidence.get('evidence_id', '')
-        
         is_verified = False
         calculated_hash = None
         verification_status = "skipped"
@@ -2428,39 +3027,57 @@ def retrieve_evidence(current_user):
 
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
-        # 1. Find the local post_id linked to this on_chain_hash
-        c.execute('SELECT post_id FROM stored_evidence WHERE tx_hash = ? LIMIT 1', (on_chain_hash,))
-        stored_row = c.fetchone()
+        post_id = local_stored_row[4] if (local_stored_row and local_stored_row[4]) else None
+        if not post_id:
+            c.execute(
+                'SELECT post_id FROM stored_evidence WHERE tx_hash = ? OR eth_tx_hash = ? OR evidence_id = ? LIMIT 1',
+                (lookup_hash, normalized_tx_hash, str(evidence_id))
+            )
+            stored_row = c.fetchone()
+            if stored_row:
+                post_id = stored_row[0]
         
-        if stored_row:
-            post_id = stored_row[0]
-            # 2. Get local metadata
-            c.execute('SELECT engagement FROM fetched_evidence WHERE post_id = ? LIMIT 1', (post_id,))
+        if post_id:
+            c.execute('SELECT content, engagement FROM fetched_evidence WHERE post_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1', (post_id, current_user))
             fetch_row = c.fetchone()
-            if fetch_row and fetch_row[0]:
-                try:
-                    engagement_data = json.loads(decrypt_field(fetch_row[0]))
-                except Exception:
-                    engagement_data = {}
+            local_full_content = None
+            if fetch_row:
+                if fetch_row[0]:
+                    local_full_content = decrypt_field(fetch_row[0])
+                if fetch_row[1]:
+                    try:
+                        engagement_data = json.loads(decrypt_field(fetch_row[1]))
+                    except Exception:
+                        engagement_data = {}
 
-            # 3. Verify
-            calculated_hash = generate_evidence_hash(content, author, post_id, timestamp)
-            if calculated_hash == on_chain_hash:
+            norm_on_chain = _normalize_hex_hash(on_chain_hash)
+            candidates = [c_txt for c_txt in (local_full_content, content) if c_txt]
+            matched_hash = None
+            for cand_text in candidates:
+                h_val = generate_evidence_hash(cand_text, author, post_id, timestamp)
+                if h_val and _normalize_hex_hash(h_val) == norm_on_chain:
+                    matched_hash = f"0x{_normalize_hex_hash(h_val)}"
+                    break
+                if calculated_hash is None and h_val:
+                    calculated_hash = f"0x{_normalize_hex_hash(h_val)}"
+
+            if matched_hash:
+                calculated_hash = matched_hash
                 is_verified = True
                 verification_status = "verified"
-                c.execute('UPDATE fetched_evidence SET verified = 1 WHERE post_id = ?', (post_id,))
+                c.execute('UPDATE fetched_evidence SET verified = 1 WHERE post_id = ? AND user_id = ?', (post_id, current_user))
             else:
                 verification_status = "tampered"
-                c.execute('UPDATE fetched_evidence SET verified = 0 WHERE post_id = ?', (post_id,))
+                c.execute('UPDATE fetched_evidence SET verified = 0 WHERE post_id = ? AND user_id = ?', (post_id, current_user))
 
         c.execute(
             'INSERT INTO requests_log (user_id, request_type, timestamp) VALUES (?, ?, ?)',
-            (current_user, 'retrieval', datetime.now().isoformat())
+            (current_user, 'retrieval', datetime.now(timezone.utc).isoformat())
         )
         conn.commit()
         conn.close()
+        conn = None
 
-        # Reconstruction for UI
         defamation_data = {
             "is_defamatory": evidence.get('category') != 'Safe',
             "category": evidence.get('category', 'Safe'),
@@ -2470,13 +3087,14 @@ def retrieve_evidence(current_user):
 
         evidence_data = {
             "evidence_id": evidence_id,
+            "eth_tx_hash": local_stored_row[3] if local_stored_row else "",
             "id": on_chain_hash,
             "text": content,
             "author_username": author,
             "investigator": evidence.get('investigator', ''),
             "created_at": timestamp,
             "media_urls": evidence.get('mediaUrls', []),
-            "engagement": evidence.get('engagement', engagement_data),
+            "engagement": evidence.get('engagement') or engagement_data,
             "defamation": defamation_data,
             "verification": {
                 "is_verified": is_verified,
@@ -2489,14 +3107,20 @@ def retrieve_evidence(current_user):
         log_audit(current_user, "retrieve_evidence_by_hash", f"TX: {normalized_tx_hash}")
         return jsonify(evidence_data), 200
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         logger.error(f"Failed to retrieve evidence by tx hash: {str(e)}")
-        return jsonify({"error": f"Failed to retrieve evidence: {str(e)}"}), 500
+        return jsonify({"error": "Failed to retrieve evidence."}), 500
 
 @app.route('/get-tx-hash', methods=['POST'])
 @token_required
 def get_tx_hash(current_user):
+    conn = None
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         evidence_id = data.get('evidence_id')
         if evidence_id is None or not str(evidence_id).isdigit():
             return jsonify({"error": "Valid evidence ID is required"}), 400
@@ -2505,10 +3129,11 @@ def get_tx_hash(current_user):
         c = conn.cursor()
         c.execute(
             'SELECT tx_hash, eth_tx_hash FROM stored_evidence WHERE evidence_id = ? AND user_id = ?',
-            (evidence_id, current_user)
+            (str(evidence_id), current_user)
         )
         result = c.fetchone()
         conn.close()
+        conn = None
 
         if not result:
             return jsonify({"error": "No transaction hash found for evidence ID"}), 404
@@ -2519,36 +3144,46 @@ def get_tx_hash(current_user):
             "eth_tx_hash": result[1]
         }), 200
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         logger.error(f"Failed to retrieve transaction hash: {str(e)}")
-        return jsonify({"error": f"Failed to retrieve transaction hash: {str(e)}"}), 500
+        return jsonify({"error": "Failed to retrieve transaction hash."}), 500
+
+def _normalize_date_str(date_val):
+    if not date_val or not isinstance(date_val, str):
+        return None
+    s = date_val.strip()
+    if '/' in s:
+        parts = s.split('/')
+        if len(parts) == 3 and all(p.isdigit() for p in parts):
+            year = ('20' + parts[2]) if len(parts[2]) == 2 else parts[2]
+            return f"{year}-{parts[1].zfill(2)}-{parts[0].zfill(2)}"
+        return None
+    return s[:10] if re.match(r'^\d{4}-\d{2}-\d{2}', s) else None
 
 def sanitize_report_dates(start_date, end_date):
-    today = datetime.now().date()
+    # Use EAT (UTC+3) awareness / allow +1 day tolerance so EAT midnight users aren't rejected
+    today = (datetime.now(timezone.utc) + timedelta(hours=3)).date()
     today_str = today.isoformat()
+    start_date = _normalize_date_str(start_date)
+    end_date = _normalize_date_str(end_date)
     if start_date:
-        if '/' in start_date:
-            parts = start_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            start_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         try:
             parsed_start = datetime.strptime(start_date[:10], '%Y-%m-%d').date()
             if parsed_start > today:
                 start_date = today_str
         except Exception:
-            pass
+            start_date = None
     if end_date:
-        if '/' in end_date:
-            parts = end_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            end_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         try:
             parsed_end = datetime.strptime(end_date[:10], '%Y-%m-%d').date()
             if parsed_end > today:
                 end_date = today_str
         except Exception:
-            pass
+            end_date = None
     if start_date and end_date and start_date > end_date:
         start_date = end_date
     return start_date, end_date
@@ -2556,9 +3191,8 @@ def sanitize_report_dates(start_date, end_date):
 @app.route('/report/<user_id>', methods=['GET'])
 @token_required
 def report(current_user, user_id):
-    logger.info(f'Report Access Check: current_user={current_user}, user_id_param={user_id}')
     if str(current_user) != str(user_id):
-        return jsonify({'error': f'Unauthorized access (ID mismatch: {current_user} != {user_id})'}), 403
+        return jsonify({'error': 'Unauthorized access'}), 403
 
     start_date = request.args.get('start_date')
     end_date = request.args.get('end_date')
@@ -2568,31 +3202,25 @@ def report(current_user, user_id):
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('SELECT username FROM users WHERE id = ?', (user_id,))
-    username = c.fetchone()[0]
+    c.execute('SELECT username FROM users WHERE id = ?', (current_user,))
+    u_row = c.fetchone()
+    if not u_row:
+        conn.close()
+        return jsonify({'error': 'User not found'}), 404
+    username = u_row[0]
 
     base_query = 'SELECT id, post_id, content, author_username, created_at, media_urls, timestamp, verified, category, confidence FROM fetched_evidence WHERE user_id = ?'
-    params = [user_id]
+    params = [current_user]
 
     if start_date:
-        if '/' in start_date:
-            parts = start_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            start_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         base_query += ' AND timestamp >= ?'
         params.append(f"{start_date}T00:00:00")
     if end_date:
-        if '/' in end_date:
-            parts = end_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            end_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         base_query += ' AND timestamp <= ?'
         params.append(f"{end_date}T23:59:59")
 
     if category == 'Safe':
-        base_query += ' AND (category IS NULL OR category = "Safe" OR category = "")'
+        base_query += " AND (category IS NULL OR category = 'Safe' OR category = '')"
     elif category and category != 'all':
         base_query += ' AND category = ?'
         params.append(category)
@@ -2609,7 +3237,7 @@ def report(current_user, user_id):
             content = decrypt_field(r[2])
             author = decrypt_field(r[3])
             media = json.loads(decrypt_field(r[5])) if r[5] else []
-        except:
+        except Exception:
             content = ''
             author = ''
             media = []
@@ -2630,10 +3258,10 @@ def report(current_user, user_id):
         SELECT s.id, s.evidence_id, s.tx_hash, s.eth_tx_hash, s.timestamp, s.post_id,
                f.content, f.author_username, f.category, f.confidence, f.engagement
         FROM stored_evidence s
-        LEFT JOIN fetched_evidence f ON s.post_id = f.post_id
+        LEFT JOIN fetched_evidence f ON s.post_id = f.post_id AND s.user_id = f.user_id
         WHERE s.user_id = ?
     '''
-    stored_params = [user_id]
+    stored_params = [current_user]
 
     if start_date:
         stored_query += ' AND s.timestamp >= ?'
@@ -2642,19 +3270,23 @@ def report(current_user, user_id):
         stored_query += ' AND s.timestamp <= ?'
         stored_params.append(f"{end_date}T23:59:59")
     if category == 'Safe':
-        stored_query += ' AND (f.category IS NULL OR f.category = "Safe" OR f.category = "Pending" OR f.category = "")'
+        stored_query += " AND (f.category IS NULL OR f.category = 'Safe' OR f.category = 'Pending' OR f.category = '')"
     elif category and category != 'all':
         stored_query += ' AND f.category = ?'
         stored_params.append(category)
 
     c.execute(stored_query, stored_params)
     stored = []
+    seen_stored_ids = set()
     for r in c.fetchall():
+        if r[0] in seen_stored_ids:
+            continue
+        seen_stored_ids.add(r[0])
         try:
             content = decrypt_field(r[6]) if r[6] else ''
             author = decrypt_field(r[7]) if r[7] else ''
             engagement = json.loads(decrypt_field(r[10])) if r[10] else {}
-        except:
+        except Exception:
             content = ''
             author = ''
             engagement = {}
@@ -2679,14 +3311,13 @@ def report(current_user, user_id):
 @app.route('/report-stats/<user_id>', methods=['GET'])
 @token_required
 def report_stats(current_user, user_id):
-    logger.info(f'Report Access Check: current_user={current_user}, user_id_param={user_id}')
     if str(current_user) != str(user_id):
-        return jsonify({'error': f'Unauthorized access (ID mismatch: {current_user} != {user_id})'}), 403
+        return jsonify({'error': 'Unauthorized access'}), 403
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
 
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     month_ago = now - timedelta(days=30)
     week_ago = now - timedelta(days=7)
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -2694,7 +3325,6 @@ def report_stats(current_user, user_id):
     yesterday_end = today_start - timedelta(seconds=1)
 
     def get_detailed_stats(start, end=None):
-        # Use current_user (int) to ensure reliable matching
         uid = int(current_user)
         params = [uid, start.isoformat()]
         time_filter = "AND timestamp >= ?"
@@ -2702,33 +3332,23 @@ def report_stats(current_user, user_id):
             params.append(end.isoformat())
             time_filter = "AND timestamp >= ? AND timestamp < ?"
         
-        # Scanned Count
         c.execute(f'SELECT COUNT(*) FROM fetched_evidence WHERE user_id = ? {time_filter}', params)
         scanned = c.fetchone()[0]
         
-        # Secured Count
         c.execute(f'SELECT COUNT(*) FROM stored_evidence WHERE user_id = ? {time_filter}', params)
         secured = c.fetchone()[0]
         
-        # Threats Count
         c.execute(f'SELECT COUNT(*) FROM fetched_evidence WHERE user_id = ? AND is_defamatory = 1 {time_filter}', params)
         threats = c.fetchone()[0]
 
-        # Graph Data: Total Fetches for the period
-        # Since requests_log might be empty, we use fetched_evidence records as activity proxy
-        c.execute(f'SELECT COUNT(*) FROM fetched_evidence WHERE user_id = ? {time_filter}', params)
-        fetches = c.fetchone()[0]
-        
-        # Graph Data: Total Secured for the period (as retrievals proxy)
-        c.execute(f'SELECT COUNT(*) FROM stored_evidence WHERE user_id = ? {time_filter}', params)
-        retrievals = c.fetchone()[0]
+        fetches = scanned
+        retrievals = secured
 
-        # AI Category Breakdown
-        c.execute(f'SELECT count(*) FROM fetched_evidence WHERE user_id = ? AND category = "Safe" {time_filter}', params)
+        c.execute(f"SELECT COUNT(*) FROM fetched_evidence WHERE user_id = ? AND category = 'Safe' {time_filter}", params)
         safe = c.fetchone()[0]
-        c.execute(f'SELECT count(*) FROM fetched_evidence WHERE user_id = ? AND category = "Defamatory" {time_filter}', params)
+        c.execute(f"SELECT COUNT(*) FROM fetched_evidence WHERE user_id = ? AND category = 'Defamatory' {time_filter}", params)
         defamatory = c.fetchone()[0]
-        c.execute(f'SELECT count(*) FROM fetched_evidence WHERE user_id = ? AND category = "Hate Speech" {time_filter}', params)
+        c.execute(f"SELECT COUNT(*) FROM fetched_evidence WHERE user_id = ? AND category = 'Hate Speech' {time_filter}", params)
         hate_speech = c.fetchone()[0]
 
         return {
@@ -2749,18 +3369,17 @@ def report_stats(current_user, user_id):
     yesterday = get_detailed_stats(yesterday_start, yesterday_end)
     today = get_detailed_stats(today_start)
 
-    # 7-day daily breakdown for trend line chart
     trend = []
     for i in range(7):
         day_start = today_start - timedelta(days=i)
         day_end = day_start + timedelta(days=1) - timedelta(seconds=1)
         stats = get_detailed_stats(day_start, day_end)
         trend.append({
-            'date': day_start.strftime('%b %d'), # "Mar 24" format
+            'date': day_start.strftime('%b %d'),
             'fetches': stats['fetches'],
             'retrievals': stats['retrievals']
         })
-    trend.reverse() # Oldest to newest (left to right on chart)
+    trend.reverse()
 
     conn.close()
 
@@ -2777,54 +3396,47 @@ def report_stats(current_user, user_id):
 @app.route('/generate-report/<user_id>', methods=['POST'])
 @token_required
 def generate_report(current_user, user_id):
-    logger.info(f'Report Access Check: current_user={current_user}, user_id_param={user_id}')
     if str(current_user) != str(user_id):
-        return jsonify({'error': f'Unauthorized access (ID mismatch: {current_user} != {user_id})'}), 403
+        return jsonify({'error': 'Unauthorized access'}), 403
 
-    data = request.get_json() or {}
-    charts = data.get('charts', {})
-    chart_activity = charts.get('weekly', '')
-    chart_daily = charts.get('daily', '')
-    chart_harm = charts.get('harm', '')
-    filters = data.get('filters', {})
-    extended = data.get('extended', False)
+    data = request.get_json(silent=True) or {}
+    charts = data.get('charts') if isinstance(data.get('charts'), dict) else {}
+    chart_activity = _safe_base64_image(charts.get('weekly', ''))
+    chart_daily = _safe_base64_image(charts.get('daily', ''))
+    chart_harm = _safe_base64_image(charts.get('harm', ''))
+    filters = data.get('filters') if isinstance(data.get('filters'), dict) else {}
+    extended = bool(data.get('extended', False))
     max_fetched = 10000 if extended else 1000
     max_stored = 5000 if extended else 500
 
     start_date = filters.get('start_date')
     end_date = filters.get('end_date')
     start_date, end_date = sanitize_report_dates(start_date, end_date)
-    category = filters.get('category', 'all')
-    action_type = filters.get('action_type', 'all')
+    category = str(filters.get('category') or 'all')
+    action_type = str(filters.get('action_type') or 'all')
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('SELECT username FROM users WHERE id = ?', (user_id,))
-    username = c.fetchone()[0]
+    c.execute('SELECT username FROM users WHERE id = ?', (current_user,))
+    u_row = c.fetchone()
+    if not u_row:
+        conn.close()
+        return jsonify({'error': 'User not found'}), 404
+    username = u_row[0]
     report_subject = f"Activity Report for {username}"
 
     base_query = 'SELECT post_id, content, author_username, created_at, media_urls, timestamp, verified, category, confidence FROM fetched_evidence WHERE user_id = ?'
-    params = [user_id]
+    params = [current_user]
 
     if start_date:
-        if '/' in start_date:
-            parts = start_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            start_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         base_query += ' AND timestamp >= ?'
         params.append(f"{start_date}T00:00:00")
     if end_date:
-        if '/' in end_date:
-            parts = end_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            end_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         base_query += ' AND timestamp <= ?'
         params.append(f"{end_date}T23:59:59")
 
     if category == 'Safe':
-        base_query += ' AND (category IS NULL OR category = "Safe" OR category = "")'
+        base_query += " AND (category IS NULL OR category = 'Safe' OR category = '')"
     elif category and category != 'all':
         base_query += ' AND category = ?'
         params.append(category)
@@ -2843,7 +3455,7 @@ def generate_report(current_user, user_id):
             content = decrypt_field(r[1])
             author = decrypt_field(r[2])
             media = json.loads(decrypt_field(r[4])) if r[4] else []
-        except:
+        except Exception:
             content = ''
             author = ''
             media = []
@@ -2852,8 +3464,8 @@ def generate_report(current_user, user_id):
         ))
     fetched = decrypted_fetched
 
-    stored_query = 'SELECT s.evidence_id, s.tx_hash, s.eth_tx_hash, s.timestamp, s.post_id, f.content, f.author_username, f.category, f.confidence FROM stored_evidence s LEFT JOIN fetched_evidence f ON s.post_id = f.post_id WHERE s.user_id = ?'
-    stored_params = [user_id]
+    stored_query = 'SELECT s.id, s.evidence_id, s.tx_hash, s.eth_tx_hash, s.timestamp, s.post_id, f.content, f.author_username, f.category, f.confidence FROM stored_evidence s LEFT JOIN fetched_evidence f ON s.post_id = f.post_id AND s.user_id = f.user_id WHERE s.user_id = ?'
+    stored_params = [current_user]
 
     if start_date:
         stored_query += ' AND s.timestamp >= ?'
@@ -2863,31 +3475,36 @@ def generate_report(current_user, user_id):
         stored_params.append(f"{end_date}T23:59:59")
 
     c.execute(stored_query, stored_params)
-    stored = c.fetchall()
+    stored_raw = c.fetchall()
 
     decrypted_stored = []
-    for r in stored:
+    seen_ids = set()
+    for r in stored_raw:
+        if r[0] in seen_ids:
+            continue
+        seen_ids.add(r[0])
         try:
-            content = decrypt_field(r[5]) if r[5] else ''
-            author = decrypt_field(r[6]) if r[6] else ''
-        except:
+            content = decrypt_field(r[6]) if r[6] else ''
+            author = decrypt_field(r[7]) if r[7] else ''
+        except Exception:
             content = ''
             author = ''
-        decrypted_stored.append((r[0], r[1], r[2], r[3], r[4], content, author, r[7] or 'Pending', r[8] or 0.0))
+        decrypted_stored.append((r[1], r[2], r[3], r[4], r[5], content, author, r[8] or 'Pending', r[9] or 0.0))
     stored = decrypted_stored
 
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     conn.close()
-
-    log_audit(current_user, "generate_report", f"User: {user_id}")
 
     safe_count = sum(1 for item in fetched if item[7] == 'Safe')
     defamatory_count = sum(1 for item in fetched if item[7] == 'Defamatory')
     hate_count = sum(1 for item in fetched if item[7] == 'Hate Speech')
 
+    esc = lambda v: html_lib.escape(str(v if v is not None else ''), quote=True)
+
     html_content = f"""
     <html>
     <head>
+        <meta charset="UTF-8">
         <style>
             body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #333; line-height: 1.6; max-width: 800px; margin: auto; }}
             .header {{ text-align: center; border-bottom: 2px solid #1a73e8; padding-bottom: 20px; margin-bottom: 30px; }}
@@ -2907,17 +3524,17 @@ def generate_report(current_user, user_id):
     <body>
         <div class="header">
             <h1>Forensic Evidence Dossier</h1>
-            <p>{report_subject}</p>
+            <p>{esc(report_subject)}</p>
             <div class="metadata">
-                Date Generated: {now.strftime('%Y-%m-%d %H:%M:%S')}
+                Date Generated (UTC): {now.strftime('%Y-%m-%d %H:%M:%S UTC')}
             </div>
         </div>
 
         <div class="filters">
-            <span class="filter-tag">Category: {category}</span>
-            <span class="filter-tag">Action: {action_type}</span>
-            {f'<span class="filter-tag">From: {start_date}</span>' if start_date else ''}
-            {f'<span class="filter-tag">To: {end_date}</span>' if end_date else ''}
+            <span class="filter-tag">Category: {esc(category)}</span>
+            <span class="filter-tag">Action: {esc(action_type)}</span>
+            {f'<span class="filter-tag">From: {esc(start_date)}</span>' if start_date else ''}
+            {f'<span class="filter-tag">To: {esc(end_date)}</span>' if end_date else ''}
         </div>
 
         <div class="stats-grid">
@@ -2937,13 +3554,13 @@ def generate_report(current_user, user_id):
         <h2>Captured Evidence Intelligence ({len(fetched)})</h2>
         {''.join([
             f"<div class='evidence'>"
-            f"<p><strong>Network Post ID:</strong> {r[0]}</p>"
-            f"<p><strong>Extracted Content:</strong> <i style='color: #444;'>{r[1]}</i></p>"
-            f"<p><strong>Subject Handle:</strong> @{r[2]}</p>"
-            f"<p><strong>Post Timestamp:</strong> {r[3]}</p>"
-            f"<p><strong>Category:</strong> {r[7]}</p>"
-            f"<p><strong>AI Confidence:</strong> {r[8]:.2%}</p>"
-            f"<p><strong>System Log Time:</strong> {r[5]}</p>"
+            f"<p><strong>Network Post ID:</strong> {esc(r[0])}</p>"
+            f"<p><strong>Extracted Content:</strong> <i style='color: #444;'>{esc(r[1])}</i></p>"
+            f"<p><strong>Subject Handle:</strong> @{esc(r[2])}</p>"
+            f"<p><strong>Post Timestamp:</strong> {esc(r[3])}</p>"
+            f"<p><strong>Category:</strong> {esc(r[7])}</p>"
+            f"<p><strong>AI Confidence:</strong> {float(r[8] or 0):.2%}</p>"
+            f"<p><strong>System Log Time:</strong> {esc(r[5])}</p>"
             f"<p><strong>Integrity Status:</strong> "
             f"<span class='{ 'verified' if r[6]==1 else 'not-verified' if r[6]==0 else 'skipped' }'>"
             f"{ 'Verified: Cryptographically Matches' if r[6]==1 else 'Alert: Potential Hash Mismatch' if r[6]==0 else 'Pending Verification' }</span></p>"
@@ -2953,13 +3570,13 @@ def generate_report(current_user, user_id):
 
         <h2>Immutable Blockchain Anchor Log</h2>
         {''.join([
-            f"<div class='evidence'><p><strong>Evidence Vault UID:</strong> {r[0]}</p>"
-            f"<p><strong>Internal Storage Hash:</strong> <code style='font-size: 10px;'>{r[1]}</code></p>"
-            f"<p><strong>Ethereum On-Chain Hash (Sepolia):</strong> <code style='font-size: 10px;'>{r[2]}</code></p>"
-            f"<p><strong>Content:</strong> <i>{r[5]}</i></p>"
-            f"<p><strong>Author:</strong> @{r[6]}</p>"
-            f"<p><strong>Category:</strong> {r[7]}</p>"
-            f"<p><strong>Anchored At:</strong> {r[3]}</p></div>"
+            f"<div class='evidence'><p><strong>Evidence Vault UID:</strong> {esc(r[0])}</p>"
+            f"<p><strong>Internal Storage Hash:</strong> <code style='font-size: 10px;'>{esc(r[1])}</code></p>"
+            f"<p><strong>Ethereum On-Chain Hash (Sepolia):</strong> <code style='font-size: 10px;'>{esc(r[2])}</code></p>"
+            f"<p><strong>Content:</strong> <i>{esc(r[5])}</i></p>"
+            f"<p><strong>Author:</strong> @{esc(r[6])}</p>"
+            f"<p><strong>Category:</strong> {esc(r[7])}</p>"
+            f"<p><strong>Anchored At:</strong> {esc(r[3])}</p></div>"
             for r in stored[:max_stored]
         ])}
 
@@ -2974,11 +3591,16 @@ def generate_report(current_user, user_id):
     try:
         pdf = generate_pdf(html_content)
     except Exception as e:
-        return jsonify({'error': 'PDF generation failed', 'details': str(e)}), 500
+        logger.error(f"PDF generation failed for user {current_user}: {e}")
+        return jsonify({'error': 'PDF generation failed'}), 500
+
+    pdf_sha256 = hashlib.sha256(pdf).hexdigest()
+    log_audit(current_user, "generate_report", f"User: {current_user}, SHA256: {pdf_sha256}")
 
     response = make_response(pdf)
     response.headers['Content-Type'] = 'application/pdf'
-    response.headers['Content-Disposition'] = f'attachment; filename=forensic_report_{user_id}.pdf'
+    response.headers['X-Report-SHA256'] = pdf_sha256
+    response.headers['Content-Disposition'] = f'attachment; filename="forensic_report_{int(current_user)}.pdf"'
     return response
 
 # ===============================================================
@@ -3200,11 +3822,12 @@ def send_owner_email(subject, html_content):
         return False
 
 @app.route('/chatbot/message', methods=['POST'])
+@limiter.limit("30 per minute")
 def chatbot_message():
-    data = request.get_json()
-    message = data.get('message', '').strip()
-    session_id = data.get('session_id', str(uuid.uuid4()))
-    page_context = data.get('page_context', '')
+    data = request.get_json(silent=True) or {}
+    message = str(data.get('message') or '').strip()[:1000]
+    session_id = str(data.get('session_id') or str(uuid.uuid4()))[:100]
+    page_context = str(data.get('page_context') or '')[:100]
     
     if not message:
         return jsonify({'error': 'Message is required'}), 400
@@ -3212,11 +3835,12 @@ def chatbot_message():
     # Check if user is authenticated
     is_authenticated = False
     try:
-        token = request.cookies.get('token') or (request.headers.get('Authorization', '').split(' ')[1] if request.headers.get('Authorization', '').startswith('Bearer ') else None)
+        token = _extract_request_token()
         if token:
-            jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
-            is_authenticated = True
-    except:
+            decoded = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
+            if not _is_token_revoked(decoded.get('jti')):
+                is_authenticated = True
+    except Exception:
         pass
     
     # Get response from the knowledge engine
@@ -3224,7 +3848,7 @@ def chatbot_message():
     
     # Store the conversation
     try:
-        timestamp = datetime.now().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
         c.execute('INSERT INTO chatbot_conversations (session_id, role, message, page_context, timestamp) VALUES (?, ?, ?, ?, ?)',
@@ -3243,55 +3867,49 @@ def chatbot_message():
     }), 200
 
 @app.route('/chatbot/schedule', methods=['POST'])
+@limiter.limit("10 per minute")
 def chatbot_schedule():
-    data = request.get_json()
-    name = data.get('name', '').strip()
-    email = data.get('email', '').strip()
-    phone = data.get('phone', '').strip()
-    topic = data.get('topic', '').strip()
-    preferred_date = data.get('preferred_date', '').strip()
-    preferred_time = data.get('preferred_time', '').strip()
-    msg = data.get('message', '').strip()
-    session_id = data.get('session_id', '')
+    data = request.get_json(silent=True) or {}
+    name = str(data.get('name') or '').strip()[:120]
+    email = str(data.get('email') or '').strip()[:254]
+    phone = str(data.get('phone') or '').strip()[:40]
+    topic = str(data.get('topic') or '').strip()[:150]
+    preferred_date = str(data.get('preferred_date') or '').strip()[:30]
+    preferred_time = str(data.get('preferred_time') or '').strip()[:30]
+    msg = str(data.get('message') or '').strip()[:2000]
+    session_id = str(data.get('session_id') or '').strip()[:100]
     
     if not name or not email:
         return jsonify({'error': 'Name and email are required'}), 400
     
-    # Validate email format
     if not re.match(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$', email):
         return jsonify({'error': 'Please provide a valid email address'}), 400
     
     try:
-        timestamp = datetime.now().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
         c.execute(
             'INSERT INTO expert_appointments (name, email, phone, topic, preferred_date, preferred_time, message, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (name, email, phone, topic, preferred_date, preferred_time, msg, 'pending', timestamp)
         )
+        if session_id:
+            c.execute('INSERT INTO chatbot_conversations (session_id, role, message, timestamp) VALUES (?, ?, ?, ?)',
+                      (session_id, 'system', f'Appointment scheduled: {name}, {email}, {topic}', timestamp))
         conn.commit()
         conn.close()
         
-        # Log in chatbot conversation
-        if session_id:
-            conn = sqlite3.connect('forensic.db')
-            c = conn.cursor()
-            c.execute('INSERT INTO chatbot_conversations (session_id, role, message, timestamp) VALUES (?, ?, ?, ?)',
-                      (session_id, 'system', f'Appointment scheduled: {name}, {email}, {topic}', timestamp))
-            conn.commit()
-            conn.close()
-        
-        # Notify owner via email
+        esc = lambda v: html_lib.escape(str(v or ''), quote=True)
         email_subject = f"New Consultation: {name} - {topic}"
         email_body = f"""
         <h3>New Forensic Expert Consultation Requested</h3>
-        <p><strong>Name:</strong> {name}</p>
-        <p><strong>Email:</strong> {email}</p>
-        <p><strong>Phone:</strong> {phone}</p>
-        <p><strong>Topic:</strong> {topic}</p>
-        <p><strong>Preferred Date:</strong> {preferred_date}</p>
-        <p><strong>Preferred Time:</strong> {preferred_time}</p>
-        <p><strong>Message:</strong> {msg}</p>
+        <p><strong>Name:</strong> {esc(name)}</p>
+        <p><strong>Email:</strong> {esc(email)}</p>
+        <p><strong>Phone:</strong> {esc(phone)}</p>
+        <p><strong>Topic:</strong> {esc(topic)}</p>
+        <p><strong>Preferred Date:</strong> {esc(preferred_date)}</p>
+        <p><strong>Preferred Time:</strong> {esc(preferred_time)}</p>
+        <p><strong>Message:</strong> {esc(msg)}</p>
         <hr>
         <p>This request was submitted via the ChainForensix Assistant Chatbot.</p>
         """
@@ -3306,26 +3924,25 @@ def chatbot_schedule():
         return jsonify({'error': 'Failed to schedule appointment. Please try again.'}), 500
 
 @app.route('/chatbot/escalate', methods=['POST'])
+@limiter.limit("10 per minute")
 def chatbot_escalate():
-    data = request.get_json()
-    session_id = data.get('session_id', '')
-    name = data.get('name', '').strip()
-    email = data.get('email', '').strip()
-    summary = data.get('summary', '').strip()
+    data = request.get_json(silent=True) or {}
+    session_id = str(data.get('session_id') or '').strip()[:100]
+    name = str(data.get('name') or '').strip()[:120]
+    email = str(data.get('email') or '').strip()[:254]
+    summary = str(data.get('summary') or '').strip()[:2000]
     
     if not email:
         return jsonify({'error': 'Email is required so our expert can reach you'}), 400
     
     try:
-        timestamp = datetime.now().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         conn = sqlite3.connect('forensic.db')
         c = conn.cursor()
         
-        # Mark all messages in this session as escalated
         if session_id:
             c.execute('UPDATE chatbot_conversations SET escalated = 1 WHERE session_id = ?', (session_id,))
         
-        # Store the escalation as an appointment with high priority
         c.execute(
             'INSERT INTO expert_appointments (name, email, phone, topic, message, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
             (name or 'Website Visitor', email, '', 'Live Support Request', 
@@ -3333,23 +3950,22 @@ def chatbot_escalate():
              'escalated', timestamp)
         )
         
-        # Log the escalation
         c.execute('INSERT INTO chatbot_conversations (session_id, role, message, timestamp) VALUES (?, ?, ?, ?)',
                   (session_id, 'system', f'Conversation escalated to human expert. Contact: {email}', timestamp))
         
         conn.commit()
         conn.close()
         
-        # Notify owner via email
+        esc = lambda v: html_lib.escape(str(v or ''), quote=True)
         email_subject = f"HIGH PRIORITY: Chatbot Escalation from {email}"
         email_body = f"""
         <h3>Chatbot Escalation Support Request</h3>
-        <p><strong>Visitor Email:</strong> {email}</p>
-        <p><strong>Visitor Name:</strong> {name or 'Website Visitor'}</p>
-        <p><strong>Session ID:</strong> {session_id}</p>
+        <p><strong>Visitor Email:</strong> {esc(email)}</p>
+        <p><strong>Visitor Name:</strong> {esc(name or 'Website Visitor')}</p>
+        <p><strong>Session ID:</strong> {esc(session_id)}</p>
         <p><strong>Issue Summary / Conversation Content:</strong></p>
         <div style="background: #f4f4f4; padding: 15px; border-radius: 5px; white-space: pre-wrap;">
-        {summary}
+        {esc(summary)}
         </div>
         <hr>
         <p>Please review the full conversation in the dashboard and reach out to the visitor immediately.</p>
@@ -3362,10 +3978,19 @@ def chatbot_escalate():
         }), 200
     except Exception as e:
         logger.error(f"Chatbot escalation failed: {e}")
-        return jsonify({'error': 'Failed to escalate. Please try again or email us directly at briannjoki619@gmail.com'}), 500
+        return jsonify({'error': 'Failed to escalate. Please try again later.'}), 500
 
 @app.route('/logout', methods=['POST'])
 def logout():
+    token = _extract_request_token()
+    if token:
+        try:
+            decoded = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
+            _revoke_token_jti(decoded.get('jti'))
+            if decoded.get('user_id'):
+                log_audit(decoded['user_id'], "logout", "Session revoked")
+        except Exception:
+            pass
     response = make_response(jsonify({'message': 'Logged out'}), 200)
     response.delete_cookie('token', path='/')
     return response
@@ -3373,8 +3998,9 @@ def logout():
 @app.route('/admin/change-password-force', methods=['POST'])
 @token_required
 def change_password_force(current_user):
+    conn = None
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         new_password = data.get('password')
         
         if not new_password:
@@ -3403,7 +4029,6 @@ def change_password_force(current_user):
             conn.close()
             return jsonify({'error': 'Password change not required.'}), 400
             
-        # Check history
         if password_history:
             try:
                 history_list = json.loads(password_history)
@@ -3415,37 +4040,27 @@ def change_password_force(current_user):
                         return jsonify({'error': 'New password cannot be any of your last 5 passwords.'}), 400
             except Exception as e:
                 logger.error(f"Error checking password history: {e}")
-                pass
 
-        # Hash new password
         new_hash = hashpw(new_password.encode('utf-8'), gensalt()).decode('utf-8')
         
-        # Generate random 12-char alphanumeric recovery key: FRSC-XXXX-XXXX-XXXX
-        import random
-        import string
+        # Cryptographically secure 12-char alphanumeric recovery key: FRSC-XXXX-XXXX-XXXX
         chars = string.ascii_uppercase + string.digits
-        part1 = ''.join(random.choices(chars, k=4))
-        part2 = ''.join(random.choices(chars, k=4))
-        part3 = ''.join(random.choices(chars, k=4))
+        part1 = ''.join(secrets.choice(chars) for _ in range(4))
+        part2 = ''.join(secrets.choice(chars) for _ in range(4))
+        part3 = ''.join(secrets.choice(chars) for _ in range(4))
         recovery_key = f"FRSC-{part1}-{part2}-{part3}"
         
-        # Hash recovery key
         hashed_recovery = hashpw(recovery_key.encode('utf-8'), gensalt()).decode('utf-8')
         
-        # Update history
         try:
             history_list = json.loads(password_history) if password_history else []
-        except:
+        except Exception:
             history_list = []
         
-        c.execute('SELECT password FROM users WHERE id = ?', (current_user,))
-        curr_pw = c.fetchone()[0]
-        history_list.append(curr_pw)
-        if len(history_list) > 5:
-            history_list.pop(0)
+        history_list.append(new_hash)
+        history_list = history_list[-PASSWORD_HISTORY_SIZE:]
         new_history = json.dumps(history_list)
         
-        # Update db
         c.execute('''
             UPDATE users 
             SET password = ?, 
@@ -3454,10 +4069,11 @@ def change_password_force(current_user):
                 password_history = ?,
                 last_password_change = ?
             WHERE id = ?
-        ''', (new_hash, hashed_recovery, new_history, datetime.now().isoformat(), current_user))
+        ''', (new_hash, hashed_recovery, new_history, datetime.now(timezone.utc).isoformat(), current_user))
         
         conn.commit()
         conn.close()
+        conn = None
         
         log_audit(current_user, "admin_force_password_change", "Generated recovery key and updated password")
         
@@ -3466,8 +4082,10 @@ def change_password_force(current_user):
             'recovery_key': recovery_key
         }), 200
     except Exception as e:
+        if conn is not None:
+            conn.close()
         logger.error(f"Error in change_password_force: {e}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Failed to update administrator password.'}), 500
 
 # Create default admin user if not exists
 def create_admin_user():
@@ -3511,17 +4129,8 @@ def create_admin_user():
         return True
 
 @app.route('/admin/stats', methods=['GET'])
-@token_required
+@admin_required
 def admin_report_stats(current_user):
-    # Check if admin
-    conn = sqlite3.connect('forensic.db')
-    c = conn.cursor()
-    c.execute('SELECT is_admin FROM users WHERE id = ?', (current_user,))
-    is_admin = c.fetchone()[0]
-    conn.close()
-    if not is_admin:
-        return jsonify({'error': 'Unauthorized'}), 403
-
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
     c.execute('SELECT COUNT(*) FROM users')
@@ -3542,16 +4151,10 @@ def admin_report_stats(current_user):
     })
 
 @app.route('/admin/ai-stats', methods=['GET'])
-@token_required
+@admin_required
 def admin_ai_stats(current_user):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    # Check if admin
-    c.execute('SELECT is_admin FROM users WHERE id = ?', (current_user,))
-    if not c.fetchone()[0]:
-        conn.close()
-        return jsonify({'error': 'Unauthorized'}), 403
-    
     c.execute('SELECT category, COUNT(*) FROM fetched_evidence GROUP BY category')
     rows = c.fetchall()
     conn.close()
@@ -3570,7 +4173,7 @@ def admin_ai_stats(current_user):
     return jsonify(stats)
 
 @app.route('/admin/users/pending', methods=['GET'])
-@token_required
+@admin_required
 def admin_pending_users(current_user):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
@@ -3584,7 +4187,7 @@ def admin_reg_status():
     return jsonify({'enabled': True})
 
 @app.route('/admin/users', methods=['GET'])
-@token_required
+@admin_required
 def admin_get_users(current_user):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
@@ -3598,17 +4201,10 @@ def admin_get_users(current_user):
     ]})
 
 @app.route('/admin/unlock-user/<int:user_id>', methods=['POST'])
-@token_required
-def admin_unlock_user(current_user):
-    # Check if admin
+@admin_required
+def admin_unlock_user(current_user, user_id):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('SELECT is_admin FROM users WHERE id = ?', (current_user,))
-    if not c.fetchone()[0]:
-        conn.close()
-        return jsonify({'error': 'Unauthorized'}), 403
-    
-    # Unlock the user
     c.execute('UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?', (user_id,))
     conn.commit()
     conn.close()
@@ -3616,27 +4212,22 @@ def admin_unlock_user(current_user):
     return jsonify({'message': 'User unlocked successfully'}), 200
 
 @app.route('/admin/security-stats', methods=['GET'])
-@token_required
+@admin_required
 def admin_security_stats(current_user):
-    # Check if admin
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('SELECT is_admin FROM users WHERE id = ?', (current_user,))
-    if not c.fetchone()[0]:
-        conn.close()
-        return jsonify({'error': 'Unauthorized'}), 403
     
-    # Get security stats
     c.execute('SELECT COUNT(*) FROM users WHERE lockout_until IS NOT NULL')
     locked_count = c.fetchone()[0]
     
-    c.execute('SELECT COUNT(*) FROM audit_logs WHERE action = "login_failed" AND timestamp > datetime("now", "-24 hours")')
+    cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    c.execute("SELECT COUNT(*) FROM audit_logs WHERE action = 'login_failed' AND timestamp > ?", (cutoff_24h,))
     failed_logins_24h = c.fetchone()[0]
     
     c.execute('SELECT username, failed_attempts, lockout_until FROM users WHERE failed_attempts >= 3')
     suspicious_users = c.fetchall()
     
-    c.execute('SELECT u.username, a.action, a.details, a.timestamp FROM audit_logs a JOIN users u ON a.user_id = u.id WHERE a.action LIKE "login_%" ORDER BY a.timestamp DESC LIMIT 20')
+    c.execute("SELECT u.username, a.action, a.details, a.timestamp FROM audit_logs a JOIN users u ON a.user_id = u.id WHERE a.action LIKE 'login_%' ORDER BY a.timestamp DESC LIMIT 20")
     recent_login_activity = c.fetchall()
     
     conn.close()
@@ -3649,7 +4240,7 @@ def admin_security_stats(current_user):
     }), 200
 
 @app.route('/admin/activities', methods=['GET'])
-@token_required
+@admin_required
 def admin_get_activities(current_user):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
@@ -3664,7 +4255,7 @@ def admin_get_activities(current_user):
     return jsonify({'activities': [{'id': r[0], 'username': r[1], 'action': r[2], 'details': r[3], 'timestamp': r[4]} for r in rows]})
 
 @app.route('/admin/report-stats', methods=['GET'])
-@token_required
+@admin_required
 def admin_report_stats_preview(current_user):
     user_id = request.args.get('user_id')
     start_date = request.args.get('start_date')
@@ -3675,7 +4266,7 @@ def admin_report_stats_preview(current_user):
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
 
     base_query = 'SELECT COUNT(*) FROM fetched_evidence WHERE user_id IS NOT NULL'
     base_params = []
@@ -3696,12 +4287,10 @@ def admin_report_stats_preview(current_user):
     elif action_type == 'fetched':
         base_query += ' AND (verified = 2 OR verified = 0)'
 
-    params = list(base_params)
-    c.execute(base_query, params)
+    c.execute(base_query, list(base_params))
     scanned = c.fetchone()[0]
 
-    params = list(base_params)
-    secured_query = 'SELECT COUNT(*) FROM stored_evidence s LEFT JOIN fetched_evidence f ON s.post_id = f.post_id WHERE s.user_id IS NOT NULL'
+    secured_query = 'SELECT COUNT(DISTINCT s.id) FROM stored_evidence s LEFT JOIN fetched_evidence f ON s.post_id = f.post_id AND s.user_id = f.user_id WHERE s.user_id IS NOT NULL'
     secured_params = []
     if user_id and user_id != 'all':
         secured_query += ' AND s.user_id = ?'
@@ -3732,7 +4321,6 @@ def admin_report_stats_preview(current_user):
         if cat in dist:
             dist[cat] = r[1]
 
-    # Handle NULL as Pending/Safe (unscanned content)
     if dist.get('Safe', 0) == 0 and dist.get('Pending', 0) == 0 and dist.get(None, 0) == 0:
         total_with_category = sum(dist.values())
         if scanned > total_with_category:
@@ -3742,7 +4330,6 @@ def admin_report_stats_preview(current_user):
     defamatory_count = dist.get('Defamatory', 0)
     hate_speech_count = dist.get('Hate Speech', 0)
 
-    # Generate trend data for last 7 days
     trend = []
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     for i in range(6, -1, -1):
@@ -3764,7 +4351,7 @@ def admin_report_stats_preview(current_user):
     })
 
 @app.route('/admin/report/evidence', methods=['GET'])
-@token_required
+@admin_required
 def admin_report_evidence(current_user, user_id=None):
     user_id = request.args.get('user_id')
     start_date = request.args.get('start_date')
@@ -3776,7 +4363,7 @@ def admin_report_evidence(current_user, user_id=None):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
 
-    # Handle category filter - NULL means unscanned/Pending
+    cat_params = []
     if category and category == 'Safe':
         cat_filter = " AND (category IS NULL OR category = 'Safe' OR category = 'Pending')"
     elif category and category != 'all':
@@ -3784,7 +4371,6 @@ def admin_report_evidence(current_user, user_id=None):
         cat_params = [category]
     else:
         cat_filter = ""
-        cat_params = []
 
     query = 'SELECT post_id, content, author_username, timestamp, category, verified FROM fetched_evidence WHERE user_id IS NOT NULL'
     params = []
@@ -3792,21 +4378,10 @@ def admin_report_evidence(current_user, user_id=None):
         query += ' AND user_id = ?'
         params.append(user_id)
 
-    # Handle date formats - support DD/MM/YYYY, DD/MM/YY, YYYY-MM-DD
     if start_date:
-        if '/' in start_date:
-            parts = start_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            start_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         query += ' AND timestamp >= ?'
         params.append(f"{start_date}T00:00:00")
     if end_date:
-        if '/' in end_date:
-            parts = end_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            end_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         query += ' AND timestamp <= ?'
         params.append(f"{end_date}T23:59:59")
 
@@ -3832,26 +4407,26 @@ def admin_report_evidence(current_user, user_id=None):
         'verified': r[5]
     } for r in rows]
 
+    log_audit(current_user, "admin_view_report_evidence", f"Filter user={user_id or 'all'}, count={len(evidence)}")
     return jsonify({'evidence': evidence})
 
 @app.route('/admin/generate-activity-report', methods=['POST'])
-@token_required
+@admin_required
 def admin_gen_act_report(current_user):
-    return admin_generate_activity_report(current_user)
+    return admin_gen_rep(current_user)
 
 @app.route('/admin/generate-report', methods=['POST'])
-@token_required
+@admin_required
 def admin_gen_rep(current_user):
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     user_id = data.get('user_id')
-    filters = data.get('filters', {})
-    stats = data.get('stats', {})
-    charts = data.get('charts', {})
-    extended = data.get('extended', False)
+    filters = data.get('filters') if isinstance(data.get('filters'), dict) else {}
+    charts = data.get('charts') if isinstance(data.get('charts'), dict) else {}
+    extended = bool(data.get('extended', False))
     max_fetched = 10000 if extended else 1000
     max_stored = 5000 if extended else 500
 
-    target_user_id = None if user_id == 'all' else user_id
+    target_user_id = None if (not user_id or user_id == 'all') else user_id
 
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
@@ -3866,8 +4441,8 @@ def admin_gen_rep(current_user):
     start_date = filters.get('start_date')
     end_date = filters.get('end_date')
     start_date, end_date = sanitize_report_dates(start_date, end_date)
-    category = filters.get('category', 'all')
-    action_type = filters.get('action_type', 'all')
+    category = str(filters.get('category') or 'all')
+    action_type = str(filters.get('action_type') or 'all')
 
     base_query = 'SELECT post_id, content, author_username, timestamp, category, verified FROM fetched_evidence WHERE user_id IS NOT NULL'
     params = []
@@ -3877,24 +4452,14 @@ def admin_gen_rep(current_user):
         params.append(target_user_id)
 
     if start_date:
-        if '/' in start_date:
-            parts = start_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            start_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         base_query += ' AND timestamp >= ?'
         params.append(f"{start_date}T00:00:00")
     if end_date:
-        if '/' in end_date:
-            parts = end_date.split('/')
-            if len(parts[2]) == 2:
-                parts[2] = '20' + parts[2]
-            end_date = f"{parts[2]}-{parts[1]}-{parts[0]}"
         base_query += ' AND timestamp <= ?'
         params.append(f"{end_date}T23:59:59")
 
     if category == 'Safe':
-        base_query += ' AND (category IS NULL OR category = "Safe" OR category = "")'
+        base_query += " AND (category IS NULL OR category = 'Safe' OR category = '')"
     elif category and category != 'all':
         base_query += ' AND category = ?'
         params.append(category)
@@ -3910,7 +4475,7 @@ def admin_gen_rep(current_user):
     for r in fetched_rows:
         try:
             fetched.append((r[0], decrypt_field(r[1]), decrypt_field(r[2]), r[3], r[4], r[5]))
-        except:
+        except Exception:
             fetched.append((r[0], '', '', r[3], r[4], r[5]))
 
     stored_query = 'SELECT s.evidence_id, s.tx_hash, s.eth_tx_hash, s.timestamp FROM stored_evidence s WHERE s.user_id IS NOT NULL'
@@ -3924,8 +4489,6 @@ def admin_gen_rep(current_user):
     if end_date:
         stored_query += ' AND s.timestamp <= ?'
         stored_params.append(f"{end_date}T23:59:59")
-    if action_type == 'stored':
-        pass
 
     c.execute(stored_query, stored_params)
     stored_rows = c.fetchall()
@@ -3933,72 +4496,99 @@ def admin_gen_rep(current_user):
 
     conn.close()
 
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     safe_count = sum(1 for r in fetched if r[4] == 'Safe' or not r[4])
     defamatory_count = sum(1 for r in fetched if r[4] == 'Defamatory')
     hate_count = sum(1 for r in fetched if r[4] == 'Hate Speech')
     report_subject = f'Filtered Report for {username}' if target_user_id else 'Report for all investigators'
 
-    chart_activity = charts.get('weekly', '')
-    chart_daily = charts.get('daily', '')
-    chart_harm = charts.get('harm', '')
+    chart_activity = _safe_base64_image(charts.get('weekly', ''))
+    chart_daily = _safe_base64_image(charts.get('daily', ''))
+    chart_harm = _safe_base64_image(charts.get('harm', ''))
 
-    html = """<!DOCTYPE html>
+    esc = lambda v: html_lib.escape(str(v if v is not None else ''), quote=True)
+
+    fetched_html = (
+        ''.join([
+            f"<div class='evidence'><p><strong>Network Post ID:</strong> {esc(r[0])}</p>"
+            f"<p><strong>Content:</strong> {esc(r[1])}</p>"
+            f"<p><strong>Author:</strong> @{esc(r[2])}</p>"
+            f"<p><strong>Timestamp:</strong> {esc(r[3])}</p></div>"
+            for r in fetched[:max_fetched]
+        ]) if fetched else '<p>No evidence found.</p>'
+    )
+
+    stored_html = (
+        ''.join([
+            f"<div class='evidence'><p><strong>Evidence ID:</strong> {esc(r[0])}</p>"
+            f"<p><strong>TX Hash:</strong> {esc(r[1])}</p>"
+            f"<p><strong>Ethereum:</strong> <code>{esc(r[2])}</code></p>"
+            f"<p><strong>Saved:</strong> {esc(r[3])}</p></div>"
+            for r in stored[:max_stored]
+        ]) if stored else '<p>No stored records.</p>'
+    )
+
+    charts_html = (
+        f'''<h2>Forensic Analytics</h2>
+        <div class="charts-container">
+            {f'<div class="chart-box"><h3>7-Day Activity</h3><img class="chart-img" src="data:image/png;base64,{chart_activity}" /></div>' if chart_activity else ''}
+            {f'<div class="chart-box"><h3>Daily Fetches</h3><img class="chart-img" src="data:image/png;base64,{chart_daily}" /></div>' if chart_daily else ''}
+            {f'<div class="chart-box"><h3>Harm Assessment</h3><img class="chart-img" src="data:image/png;base64,{chart_harm}" /></div>' if chart_harm else ''}
+        </div>'''
+        if (chart_activity or chart_daily or chart_harm) else ''
+    )
+
+    html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; color: #333; line-height: 1.6; max-width: 800px; margin: auto; }
-        .header { text-align: center; border-bottom: 2px solid #1a73e8; padding-bottom: 20px; margin-bottom: 30px; }
-        h1 { color: #1a73e8; margin-bottom: 5px; }
-        .metadata { color: #666; font-size: 12px; margin-bottom: 20px; }
-        h2 { color: #1a73e8; border-left: 5px solid #1a73e8; padding-left: 10px; margin-top: 40px; }
-        .evidence { border: 1px solid #eee; padding: 15px; margin: 15px 0; border-radius: 8px; background: #fafafa; page-break-inside: avoid; }
-        .verified { color: #10b981; font-weight: bold; }
-        .not-verified { color: #ef4444; font-weight: bold; }
-        .skipped { color: #94a3b8; }
-        .charts-container { display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 30px; }
-        .chart-box { width: 45%; text-align: center; margin-bottom: 20px; page-break-inside: avoid; }
-        .chart-img { width: 100%; border: 1px solid #ddd; border-radius: 8px; }
-        .footer { margin-top: 50px; text-align: center; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 20px; }
-        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }
-        .stat-card { background: #f5f5f5; border-radius: 8px; padding: 15px; text-align: center; border-left: 3px solid #1a73e8; }
-        .stat-value { font-size: 24px; font-weight: 700; color: #1a73e8; }
-        .stat-label { font-size: 10px; text-transform: uppercase; color: #666; margin-top: 5px; }
-        .filters { background: #f5f5f5; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-        .filter-tag { background: #ddd; padding: 4px 10px; border-radius: 15px; font-size: 11px; margin-right: 8px; display: inline-block; }
+        body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #333; line-height: 1.6; max-width: 800px; margin: auto; }}
+        .header {{ text-align: center; border-bottom: 2px solid #1a73e8; padding-bottom: 20px; margin-bottom: 30px; }}
+        h1 {{ color: #1a73e8; margin-bottom: 5px; }}
+        .metadata {{ color: #666; font-size: 12px; margin-bottom: 20px; }}
+        h2 {{ color: #1a73e8; border-left: 5px solid #1a73e8; padding-left: 10px; margin-top: 40px; }}
+        .evidence {{ border: 1px solid #eee; padding: 15px; margin: 15px 0; border-radius: 8px; background: #fafafa; page-break-inside: avoid; }}
+        .verified {{ color: #10b981; font-weight: bold; }}
+        .not-verified {{ color: #ef4444; font-weight: bold; }}
+        .skipped {{ color: #94a3b8; }}
+        .charts-container {{ display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 30px; }}
+        .chart-box {{ width: 45%; text-align: center; margin-bottom: 20px; page-break-inside: avoid; }}
+        .chart-img {{ width: 100%; border: 1px solid #ddd; border-radius: 8px; }}
+        .footer {{ margin-top: 50px; text-align: center; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 20px; }}
+        .stats-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }}
+        .stat-card {{ background: #f5f5f5; border-radius: 8px; padding: 15px; text-align: center; border-left: 3px solid #1a73e8; }}
+        .stat-value {{ font-size: 24px; font-weight: 700; color: #1a73e8; }}
+        .stat-label {{ font-size: 10px; text-transform: uppercase; color: #666; margin-top: 5px; }}
+        .filters {{ background: #f5f5f5; padding: 15px; border-radius: 8px; margin-bottom: 20px; }}
+        .filter-tag {{ background: #ddd; padding: 4px 10px; border-radius: 15px; font-size: 11px; margin-right: 8px; display: inline-block; }}
     </style>
 </head>
 <body>
     <div class="header">
         <h1>Forensic Evidence Report</h1>
-        <p>Generated """ + now.strftime('%Y-%m-%d at %H:%M:%S') + """</p>
+        <p>Generated {now.strftime('%Y-%m-%d at %H:%M:%S UTC')}</p>
     </div>
-    <p style="color:#666;margin-bottom:20px;">""" + report_subject + """</p>
+    <p style="color:#666;margin-bottom:20px;">{esc(report_subject)}</p>
     <div class="filters">
-        <span class="filter-tag">Category: """ + category + """</span>
-        <span class="filter-tag">Action: """ + action_type + """</span>
-        """ + (f'<span class="filter-tag">From: {start_date}</span>' if start_date else '') + """
-        """ + (f'<span class="filter-tag">To: {end_date}</span>' if end_date else '') + """
+        <span class="filter-tag">Category: {esc(category)}</span>
+        <span class="filter-tag">Action: {esc(action_type)}</span>
+        {f'<span class="filter-tag">From: {esc(start_date)}</span>' if start_date else ''}
+        {f'<span class="filter-tag">To: {esc(end_date)}</span>' if end_date else ''}
     </div>
     <div class="stats-grid">
-        <div class="stat-card"><div class="stat-value">""" + str(len(fetched)) + """</div><div class="stat-label">Scans</div></div>
-        <div class="stat-card"><div class="stat-value">""" + str(len(stored)) + """</div><div class="stat-label">Stored</div></div>
-        <div class="stat-card"><div class="stat-value">""" + str(defamatory_count + hate_count) + """</div><div class="stat-label">Flagged</div></div>
-        <div class="stat-card"><div class="stat-value">""" + str(safe_count) + """</div><div class="stat-label">Safe</div></div>
+        <div class="stat-card"><div class="stat-value">{len(fetched)}</div><div class="stat-label">Scans</div></div>
+        <div class="stat-card"><div class="stat-value">{len(stored)}</div><div class="stat-label">Stored</div></div>
+        <div class="stat-card"><div class="stat-value">{defamatory_count + hate_count}</div><div class="stat-label">Flagged</div></div>
+        <div class="stat-card"><div class="stat-value">{safe_count}</div><div class="stat-label">Safe</div></div>
     </div>
-    """ + (f'''<h2>Forensic Analytics</h2>
-    <div class="charts-container">
-        {f'<div class="chart-box"><h3>7-Day Activity</h3><img class="chart-img" src="data:image/png;base64,{chart_activity}" /></div>' if chart_activity else ''}
-        {f'<div class="chart-box"><h3>Daily Fetches</h3><img class="chart-img" src="data:image/png;base64,{chart_daily}" /></div>' if chart_daily else ''}
-        {f'<div class="chart-box"><h3>Harm Assessment</h3><img class="chart-img" src="data:image/png;base64,{chart_harm}" /></div>' if chart_harm else ''}
-    </div>''' if chart_activity or chart_daily or chart_harm else '') + """
-    <h2>Captured Evidence Intelligence (""" + str(len(fetched)) + """)</h2>
-    """ + ''.join([f"<div class='evidence'><p><strong>Network Post ID:</strong> {r[0]}</p><p><strong>Content:</strong> {r[1]}</p><p><strong>Author:</strong> @{r[2]}</p><p><strong>Timestamp:</strong> {r[3]}</p></div>" for r in fetched[:max_fetched]]) if fetched else '<p>No evidence found.</p>' + """
+    {charts_html}
+    <h2>Captured Evidence Intelligence ({len(fetched)})</h2>
+    {fetched_html}
     <h2>Immutable Blockchain Anchor Log</h2>
-    """ + ''.join([f"<div class='evidence'><p><strong>Evidence ID:</strong> {r[0]}</p><p><strong>TX Hash:</strong> {r[1]}</p><p><strong>Ethereum:</strong> <a href='https://sepolia.etherscan.io/tx/{r[2]}'>{r[2]}</a></p><p><strong>Saved:</strong> {r[3]}</p></div>" for r in stored[:max_stored]]) if stored else '<p>No stored records.</p>' + """
+    {stored_html}
     <div class="footer">
-        <p>© """ + str(now.year) + """ ChainForensix - Forensic Evidence Report</p>
+        <p>&copy; {now.year} ChainForensix - Forensic Evidence Report</p>
     </div>
 </body>
 </html>"""
@@ -4006,29 +4596,36 @@ def admin_gen_rep(current_user):
     try:
         pdf = generate_pdf(html)
     except Exception as e:
-        return jsonify({'error': 'PDF generation failed', 'details': str(e)}), 500
+        logger.error(f"Admin PDF generation failed: {e}")
+        return jsonify({'error': 'PDF generation failed'}), 500
 
+    pdf_sha256 = hashlib.sha256(pdf).hexdigest()
+    log_audit(current_user, "admin_generate_report", f"Target: {target_user_id or 'all'}, SHA256: {pdf_sha256}")
+
+    safe_fname_user = re.sub(r'[^a-zA-Z0-9_-]', '_', str(username))[:40]
     response = make_response(pdf)
     response.headers['Content-Type'] = 'application/pdf'
-    filename = f"report_{username}_{now.strftime('%Y%m%d')}.pdf"
-    response.headers['Content-Disposition'] = f'attachment; filename={filename}'
+    response.headers['X-Report-SHA256'] = pdf_sha256
+    filename = f"report_{safe_fname_user}_{now.strftime('%Y%m%d')}.pdf"
+    response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
 @app.route('/admin/user/<int:user_id>/approve', methods=['POST', 'PUT'])
-@token_required
+@admin_required
 def admin_approve_user(current_user, user_id):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('UPDATE users SET account_status = ? WHERE id = ?',
-              ('active', user_id))
+    c.execute('UPDATE users SET account_status = ?, is_active = 1 WHERE id = ?', ('active', user_id))
     conn.commit()
     conn.close()
     log_audit(current_user, "user_approved", f"User ID {user_id} approved")
     return jsonify({'message': 'User approved successfully'})
 
 @app.route('/admin/user/<int:user_id>/suspend', methods=['POST', 'PUT'])
-@token_required
+@admin_required
 def admin_suspend_user(current_user, user_id):
+    if int(user_id) == int(current_user):
+        return jsonify({'error': 'Administrators cannot suspend their own account.'}), 400
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
     c.execute('UPDATE users SET account_status = ? WHERE id = ?', ('suspended', user_id))
@@ -4037,44 +4634,47 @@ def admin_suspend_user(current_user, user_id):
     log_audit(current_user, "user_suspended", f"User ID {user_id} suspended")
     return jsonify({'message': 'User suspended successfully'})
 
-@app.route('/admin/user/<int:user_id>/activate', methods=['POST'])
-@token_required
+@app.route('/admin/user/<int:user_id>/activate', methods=['POST', 'PUT'])
+@admin_required
 def admin_reactivate_user(current_user, user_id):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
-    c.execute('UPDATE users SET account_status = ? WHERE id = ?', ('active', user_id))
+    c.execute('UPDATE users SET account_status = ?, is_active = 1 WHERE id = ?', ('active', user_id))
     conn.commit()
     conn.close()
     log_audit(current_user, "user_reactivated", f"User ID {user_id} reactivated")
     return jsonify({'message': 'User reactivated successfully'})
 
-@app.route('/admin/user/<int:user_id>/activate', methods=['POST'])
-@token_required
-def admin_activate_user(current_user, user_id):
-    conn = sqlite3.connect('forensic.db')
-    c = conn.cursor()
-    c.execute('UPDATE users SET is_active = 1 WHERE id = ?', (user_id,))
-    conn.commit()
-    conn.close()
-    return jsonify({'message': 'User activated successfully'})
-
 @app.route('/admin/user/<int:user_id>', methods=['DELETE'])
-@token_required
+@admin_required
 def admin_delete_user(current_user, user_id):
+    if int(user_id) == int(current_user):
+        return jsonify({'error': 'Administrators cannot delete their own account.'}), 400
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
+    c.execute('SELECT is_admin FROM users WHERE id = ?', (user_id,))
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({'error': 'User not found'}), 404
+    if row[0] == 1:
+        conn.close()
+        return jsonify({'error': 'Cannot delete an administrator account.'}), 403
+    c.execute('DELETE FROM webauthn_credentials WHERE user_id = ?', (user_id,))
     c.execute('DELETE FROM users WHERE id = ?', (user_id,))
     conn.commit()
     conn.close()
+    log_audit(current_user, "user_deleted", f"User ID {user_id} deleted")
     return jsonify({'message': 'User deleted successfully'})
 
 @app.route('/admin/toggle-registration', methods=['POST'])
-@token_required
+@admin_required
 def admin_toggle_reg(current_user):
+    log_audit(current_user, "toggle_registration", "Toggled registration setting")
     return jsonify({'message': 'Registration toggled successfully', 'enabled': True})
 
 @app.route('/admin/workload-report', methods=['GET'])
-@token_required
+@admin_required
 def admin_workload_report(current_user):
     conn = sqlite3.connect('forensic.db')
     c = conn.cursor()
@@ -4086,7 +4686,7 @@ def admin_workload_report(current_user):
         FROM users u
         LEFT JOIN fetched_evidence f ON u.id = f.user_id
         WHERE u.is_admin = 0
-        GROUP BY u.id
+        GROUP BY u.id, u.username, u.email
         ORDER BY scan_count DESC
         LIMIT 50
     ''')
@@ -4174,7 +4774,10 @@ def mpesa_stk_push():
         party_b = os.getenv('MPESA_PARTY_B') or shortcode
         passkey = os.getenv('MPESA_PASSKEY')
         tx_type = os.getenv('MPESA_TRANSACTION_TYPE') or 'CustomerPayBillOnline'
-        callback_url = os.getenv('MPESA_CALLBACK_URL') or f"{request.url_root.rstrip('/')}/payments/mpesa/callback"
+        callback_base = (os.getenv('BACKEND_URL') or 'https://forensictoolproject.onrender.com').rstrip('/')
+        callback_secret = os.getenv('MPESA_CALLBACK_SECRET', '')
+        default_cb = f"{callback_base}/payments/mpesa/callback" + (f"?token={callback_secret}" if callback_secret else "")
+        callback_url = os.getenv('MPESA_CALLBACK_URL') or default_cb
 
         auth_resp = requests.get(
             f"{base_url}/oauth/v1/generate?grant_type=client_credentials",
@@ -4243,6 +4846,15 @@ def mpesa_stk_push():
 
 @app.route('/payments/mpesa/callback', methods=['POST'])
 def mpesa_callback():
+    if not is_mpesa_stk_configured():
+        return jsonify({'error': 'M-Pesa integration is not enabled'}), 403
+    expected_secret = os.getenv('MPESA_CALLBACK_SECRET')
+    if expected_secret:
+        provided_secret = request.args.get('token') or request.headers.get('X-Callback-Secret') or ''
+        if not secrets.compare_digest(str(provided_secret), str(expected_secret)):
+            logger.warning("Rejected unauthorized M-Pesa callback attempt")
+            return jsonify({'error': 'Unauthorized callback'}), 403
+
     payload = request.get_json(silent=True) or {}
     stk_callback = payload.get('Body', {}).get('stkCallback', {})
     checkout_request_id = stk_callback.get('CheckoutRequestID')
@@ -4278,9 +4890,10 @@ def mpesa_callback():
         conn.close()
 
         if row and new_status == 'completed':
+            esc = lambda v: html_lib.escape(str(v or ''), quote=True)
             send_owner_email(
                 f"M-Pesa Payment Received: KES {row[3]} ({row[4]})",
-                f"<h3>M-Pesa Payment Confirmed</h3><p><strong>Receipt:</strong> {receipt_number}</p><p><strong>Amount:</strong> KES {row[3]}</p><p><strong>Phone:</strong> {row[2]}</p><p><strong>Name:</strong> {row[0]}</p><p><strong>Email:</strong> {row[1]}</p><p><strong>Purpose:</strong> {row[4]}</p><p><strong>Reference:</strong> {row[5]}</p>"
+                f"<h3>M-Pesa Payment Confirmed</h3><p><strong>Receipt:</strong> {esc(receipt_number)}</p><p><strong>Amount:</strong> KES {esc(row[3])}</p><p><strong>Phone:</strong> {esc(row[2])}</p><p><strong>Name:</strong> {esc(row[0])}</p><p><strong>Email:</strong> {esc(row[1])}</p><p><strong>Purpose:</strong> {esc(row[4])}</p><p><strong>Reference:</strong> {esc(row[5])}</p>"
             )
     except Exception as e:
         logger.error(f"M-Pesa callback processing error: {e}")

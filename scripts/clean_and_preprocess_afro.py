@@ -1,3 +1,4 @@
+import ast
 import pandas as pd
 import re
 import emoji
@@ -11,14 +12,17 @@ NCIC_LEXICON = [
 ]
 
 # Strategic Emoji List for toxic context (to be injected during augmentation)
-TOXIC_EMOJIS = ["", "", "", "", "", "", "", "", ""] # Add more as needed
+TOXIC_EMOJIS = ["\U0001f621", "\U0001f92c", "\U0001f480", "\U0001f525", "\U0001f44e", "\U0001f92e"]
 
 def clean_text(text):
-    # Convert list-like strings to pure strings
+    text = str(text or "")
+    # Safely parse list-like strings without eval()
     if text.startswith("[") and text.endswith("]"):
         try:
-            text = eval(text)[0]
-        except:
+            parsed = ast.literal_eval(text)
+            if isinstance(parsed, list) and parsed:
+                text = str(parsed[0])
+        except (ValueError, SyntaxError):
             pass
     
     # Remove URLs

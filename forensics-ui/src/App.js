@@ -17,11 +17,45 @@ import TermsPage from './TermsPage';
 import Footer from './Footer';
 import ChatbotWidget from './components/ChatbotWidget';
 import AdminDashboard from './AdminDashboard';
+import { API_BASE } from './api';
 import './index.css';
 
-const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? 'http://localhost:5000'
-  : 'https://forensictoolproject.onrender.com';
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('UI ErrorBoundary caught error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#0A192F] text-white p-6">
+          <div className="max-w-md w-full bg-[#112240] border border-cyan-500/30 rounded-2xl p-8 text-center">
+            <h2 className="text-2xl font-bold text-cyan-400 mb-3">Something went wrong</h2>
+            <p className="text-gray-300 text-sm mb-6">
+              An unexpected display error occurred. Your session and saved evidence are safe.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-6 py-2.5 bg-cyan-500 text-[#0A192F] font-bold rounded-xl hover:bg-cyan-400 transition"
+            >
+              Reload Application
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function ActivatePage() {
   const [searchParams] = useSearchParams();
@@ -39,7 +73,7 @@ function ActivatePage() {
 
     const activateAccount = async () => {
       try {
-        const response = await fetch(`${API_BASE}/activate?token=${token}`);
+        const response = await fetch(`${API_BASE}/activate?token=${encodeURIComponent(token)}`);
 
         if (response.ok) {
           setMessage('Account activated successfully! Redirecting to login...');
@@ -139,7 +173,12 @@ function MainLayout() {
 
   const handleLogout = async () => {
     try {
-      await fetch(`${API_BASE}/logout`, { method: 'POST', credentials: 'include' });
+      const token = localStorage.getItem('token');
+      await fetch(`${API_BASE}/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
     } catch (e) { /* proceed with client-side cleanup even if server call fails */ }
     localStorage.removeItem('token');
     localStorage.removeItem('user_id');
@@ -414,11 +453,13 @@ function MainLayout() {
 
 function App() {
   return (
-    <HelmetProvider>
-      <Router>
-        <MainLayout />
-      </Router>
-    </HelmetProvider>
+    <ErrorBoundary>
+      <HelmetProvider>
+        <Router>
+          <MainLayout />
+        </Router>
+      </HelmetProvider>
+    </ErrorBoundary>
   );
 }
 

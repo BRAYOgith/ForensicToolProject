@@ -356,7 +356,8 @@ class ProfessionalPDFGenerator:
             'margin-left': '0.75in',
             'encoding': "UTF-8",
             'no-outline': None,
-            'enable-local-file-access': None
+            'disable-javascript': None,
+            'disable-external-links': None
         }
         
         pdf_bytes = pdfkit.from_string(html_content, False, options=options, configuration=config)
