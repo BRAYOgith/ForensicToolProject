@@ -10,19 +10,19 @@ const MethodologyPage = () => {
                 description="A deterministic, three-stage process to Capture, Analyze, and Preserve digital evidence from X posts with verifiable chain of custody."
                 canonical="https://chainforensix.com/methodology"
             />
-            <header className="bg-[var(--bg-secondary)] py-16 border-b border-[var(--border-color)]">
-                <div className="max-w-4xl mx-auto px-6 text-center">
-                    <span className="text-accent font-bold tracking-widest uppercase text-xs mb-4 block">Process &amp; Integrity</span>
-                    <h1 className="text-4xl md:text-5xl font-heading font-bold mb-6 text-[var(--text-primary)]">
+            <header className="bg-[var(--bg-secondary)] py-12 sm:py-16 px-4 sm:px-6 border-b border-[var(--border-color)]">
+                <div className="max-w-4xl mx-auto text-center">
+                    <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Process &amp; Integrity</span>
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-bold mb-4 sm:mb-6 text-[var(--text-primary)]">
                         Methodology
                     </h1>
-                    <p className="text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
+                    <p className="text-base sm:text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
                         A deterministic three-stage workflow to Capture, Analyze, and Preserve digital evidence with a verifiable chain of custody.
                     </p>
                 </div>
             </header>
 
-            <main className="py-16 max-w-4xl mx-auto px-6">
+            <main className="py-10 sm:py-16 max-w-4xl mx-auto px-4 sm:px-6">
                 <section className="mb-20">
                     <div className="flex items-baseline gap-4 mb-6 border-b border-[var(--border-color)] pb-4">
                         <span className="text-4xl font-black text-accent/40 select-none">01.</span>
@@ -105,16 +105,16 @@ const MethodologyPage = () => {
                 </section>
 
                 <section>
-                    <div className="bg-accent text-white p-8 rounded-lg shadow-lg">
+                    <div className="bg-accent text-white p-6 sm:p-8 rounded-lg shadow-lg">
                         <h2 className="text-xl font-bold mb-2 font-heading">Court-Ready Evidence Packaging</h2>
-                        <p className="opacity-95 leading-relaxed mb-6">
+                        <p className="opacity-95 leading-relaxed mb-6 text-sm sm:text-base">
                             By combining raw post metadata, OCR transcripts, tamper-evident SHA-256 audit logs, and on-chain verification hashes into a downloadable PDF dossier, ChainForensix provides far stronger technical authenticity than standard screenshots.
                         </p>
-                        <div className="flex flex-wrap gap-4">
-                            <Link to="/login" className="bg-white text-accent px-5 py-2.5 rounded font-bold text-xs uppercase tracking-wider hover:bg-gray-100 transition-colors">
+                        <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4">
+                            <Link to="/login" className="w-full sm:w-auto text-center bg-white text-accent px-5 py-3 rounded font-bold text-xs uppercase tracking-wider hover:bg-gray-100 transition-colors">
                                 Try Free Sandbox
                             </Link>
-                            <Link to="/pricing#inquiry" className="border border-white/40 text-white px-5 py-2.5 rounded font-bold text-xs uppercase tracking-wider hover:bg-white/10 transition-colors">
+                            <Link to="/pricing#sponsor" className="w-full sm:w-auto text-center border border-white/40 text-white px-5 py-3 rounded font-bold text-xs uppercase tracking-wider hover:bg-white/10 transition-colors">
                                 Request Mainnet Dossier
                             </Link>
                         </div>

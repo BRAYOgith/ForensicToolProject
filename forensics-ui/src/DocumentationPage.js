@@ -11,19 +11,19 @@ const DocumentationPage = () => {
                 canonical="https://chainforensix.com/docs"
             />
 
-            <header className="bg-[var(--bg-secondary)] py-16 border-b border-[var(--border-color)]">
-                <div className="max-w-4xl mx-auto px-6 text-center">
-                    <span className="text-accent font-bold tracking-widest uppercase text-xs mb-4 block">Knowledge Base</span>
-                    <h1 className="text-4xl md:text-5xl font-heading font-bold mb-6 text-[var(--text-primary)]">
+            <header className="bg-[var(--bg-secondary)] py-12 sm:py-16 px-4 sm:px-6 border-b border-[var(--border-color)]">
+                <div className="max-w-4xl mx-auto text-center">
+                    <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Knowledge Base</span>
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-bold mb-4 sm:mb-6 text-[var(--text-primary)]">
                         Documentation
                     </h1>
-                    <p className="text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
+                    <p className="text-base sm:text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
                         Technical reference for digital investigators, advocates, grant reviewers, and institutional teams evaluating ChainForensix.
                     </p>
                 </div>
             </header>
 
-            <main className="py-16 max-w-4xl mx-auto px-6">
+            <main className="py-10 sm:py-16 max-w-4xl mx-auto px-4 sm:px-6">
                 <section className="mb-20">
                     <h2 className="text-3xl font-heading font-bold text-[var(--text-primary)] mb-8 border-b border-[var(--border-color)] pb-4">
                         Platform Capabilities
@@ -127,46 +127,46 @@ const DocumentationPage = () => {
 
                 <section>
                     <h2 className="text-2xl font-heading font-bold text-[var(--text-primary)] mb-6">Technical Specifications</h2>
-                    <div className="grid md:grid-cols-2 gap-4">
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Supported Platform</span>
-                            <span className="text-[var(--text-primary)] font-semibold">X (Twitter) v2 API</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">X (Twitter) v2 API</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Blockchain Network</span>
-                            <span className="text-[var(--text-primary)] font-semibold">Sepolia Sandbox / Mainnet On-Demand</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">Sepolia / Mainnet On-Demand</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Evidence Hashing</span>
-                            <span className="text-[var(--text-primary)] font-semibold">SHA-256</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">SHA-256</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">AI Model</span>
-                            <span className="text-[var(--text-primary)] font-semibold">Afro-XLMR (3-Class)</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">Afro-XLMR (3-Class)</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">OCR Engine</span>
-                            <span className="text-[var(--text-primary)] font-semibold">EasyOCR (English &amp; Swahili)</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">EasyOCR (English &amp; Swahili)</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Smart Contract</span>
-                            <span className="text-[var(--text-primary)] font-semibold">Solidity 0.8.x (EVM)</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">Solidity 0.8.x (EVM)</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Backend Stack</span>
-                            <span className="text-[var(--text-primary)] font-semibold">Python Flask</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">Python Flask</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Frontend Stack</span>
-                            <span className="text-[var(--text-primary)] font-semibold">React 18 + Tailwind CSS</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">React 18 + Tailwind CSS</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Data Encryption</span>
-                            <span className="text-[var(--text-primary)] font-semibold">AES (at rest)</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">AES (at rest)</span>
                         </div>
-                        <div className="card-base py-4 px-6 flex justify-between items-center">
+                        <div className="card-base py-4 px-5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
                             <span className="text-sm text-[var(--text-secondary)]">Audit Integrity</span>
-                            <span className="text-[var(--text-primary)] font-semibold">SHA-256 Hash Chain</span>
+                            <span className="text-[var(--text-primary)] font-semibold text-sm sm:text-right">SHA-256 Hash Chain</span>
                         </div>
                     </div>
                 </section>

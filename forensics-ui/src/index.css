@@ -4,7 +4,6 @@
 
 @layer base {
   :root {
-    /* Default is Consultancy Mode (Premium Professional) - Increased font sizes and brighter colors */
     --bg-color: #ffffff;
     --bg-secondary: #f8fafc;
     --text-primary: #1e293b;
@@ -12,7 +11,6 @@
     --accent-primary: #2563eb;
     --accent-primary-rgb: 37 99 235;
     --accent-secondary: #d97706;
-    /* Brighter Gold/Orange */
     --border-color: #cbd5e1;
     --glass-border: rgba(0, 0, 0, 0.05);
     --glass-bg: rgba(255, 255, 255, 0.95);
@@ -20,11 +18,15 @@
     --font-body: 'Inter', sans-serif;
     --shadow-soft: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
     --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05);
-    font-size: 18px;
-    /* Global font size increase */
+    font-size: 16px;
   }
 
-  /* Tech Mode (Tech/Hacker Aesthetic) - Brighter colors */
+  @media (min-width: 768px) {
+    :root {
+      font-size: 17px;
+    }
+  }
+
   [data-theme-mode='tech'] {
     --bg-color: #0f172a;
     --bg-secondary: #1e293b;
@@ -33,16 +35,13 @@
     --accent-primary: #22d3ee;
     --accent-primary-rgb: 34 211 238;
     --accent-secondary: #34d399;
-    /* Brighter Emerald */
     --border-color: rgba(255, 255, 255, 0.15);
     --glass-border: rgba(255, 255, 255, 0.08);
     --glass-bg: rgba(30, 41, 59, 0.8);
     --shadow-soft: 0 10px 30px -15px rgba(2, 12, 27, 0.7);
     --shadow-premium: 0 20px 25px -5px rgba(2, 12, 27, 0.8);
-    font-size: 18px;
   }
 
-  /* Accessibility Mode Override */
   [data-accessibility='pwd'] {
     --bg-color: #ffffff !important;
     --bg-secondary: #f0f0f0 !important;
@@ -51,8 +50,14 @@
     --accent-primary: #0000ee !important;
     --accent-primary-rgb: 0 0 238;
     --border-color: #000000 !important;
-    font-size: 120% !important;
+    font-size: 115% !important;
     font-weight: 500;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {
@@ -73,27 +78,30 @@
   h5,
   h6 {
     font-family: var(--font-heading);
+    overflow-wrap: break-word;
   }
-
-  h1 { font-size: 2.75rem; }
-  h2 { font-size: 2.25rem; }
-  h3 { font-size: 1.875rem; }
-  h4 { font-size: 1.5rem; }
-  h5 { font-size: 1.25rem; }
-  h6 { font-size: 1.125rem; }
 }
 
-/* Component Classes */
 .btn-primary {
   background-color: var(--accent-primary);
   color: white;
-  padding: 0.75rem 1.5rem;
-  border-radius: 4px;
+  padding: 0.75rem 1.25rem;
+  border-radius: 6px;
   font-weight: 600;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .btn-primary {
+    padding: 0.75rem 1.5rem;
+  }
 }
 
 .btn-primary:hover {
@@ -110,9 +118,15 @@
 .card-base {
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  padding: 2rem;
-  border-radius: 8px;
+  padding: 1.25rem;
+  border-radius: 10px;
   box-shadow: var(--shadow-soft);
+}
+
+@media (min-width: 640px) {
+  .card-base {
+    padding: 2rem;
+  }
 }
 
 [data-theme-mode='tech'] .card-base {
@@ -121,7 +135,6 @@
   border: 1px solid var(--glass-border);
 }
 
-/* Animations */
 @keyframes fadeInUp {
   from {
     opacity: 0;
@@ -135,7 +148,6 @@
 }
 
 @keyframes slowGlow {
-
   0%,
   100% {
     opacity: 0.3;
@@ -161,7 +173,7 @@
 .reveal {
   opacity: 0;
   transform: translateY(20px);
-  transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: all 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal.active {
@@ -173,7 +185,6 @@
   animation: fadeInUp 0.6s ease-out forwards;
 }
 
-/* Glow Orb */
 .glow-orb {
   position: absolute;
   border-radius: 50%;
@@ -183,7 +194,6 @@
   animation: slowGlow 8s ease-in-out infinite;
 }
 
-/* Glass Card */
 .glass-card {
   background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(12px);
@@ -198,7 +208,6 @@
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
-/* Infinite Slider */
 .infinite-slider {
   display: flex;
   gap: 4rem;
@@ -206,8 +215,6 @@
   animation: slide 40s linear infinite;
 }
 
-
-/* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }
@@ -222,13 +229,10 @@
   border: 1px solid var(--border-color);
 }
 
-/* Utilities */
 .text-accent {
   color: var(--accent-primary);
 }
 
-
-/* 3D Book/Page Flip Animation */
 .book-wrapper {
   perspective: 2000px;
   transform-style: preserve-3d;
@@ -245,13 +249,11 @@
   pointer-events: none;
 }
 
-/* Backface visibility utility specific for this component if tailwind's 'backface-hidden' isn't enough/present */
 .backface-hidden {
   backface-visibility: hidden;
 }
 
 @keyframes float {
-
   0%,
   100% {
     transform: translateY(0px) rotate(0deg);

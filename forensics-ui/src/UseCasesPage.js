@@ -12,20 +12,20 @@ const UseCasesPage = () => {
                 canonical="https://chainforensix.com/use-cases"
             />
 
-            <header className="bg-[var(--bg-secondary)] py-16 border-b border-[var(--border-color)]">
-                <div className="max-w-4xl mx-auto px-6 text-center">
-                    <span className="text-accent font-bold tracking-widest uppercase text-sm mb-4 block">Applications</span>
-                    <h1 className="text-4xl md:text-5xl font-heading font-bold mb-6 text-[var(--text-primary)]">
+            <header className="bg-[var(--bg-secondary)] py-12 sm:py-16 px-4 sm:px-6 border-b border-[var(--border-color)]">
+                <div className="max-w-4xl mx-auto text-center">
+                    <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Applications</span>
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-bold mb-4 sm:mb-6 text-[var(--text-primary)]">
                         Use Cases
                     </h1>
-                    <p className="text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
+                    <p className="text-base sm:text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
                         Practical forensic workflows for harassment victims, legal practitioners, human rights NGOs, and investigators.
                     </p>
                 </div>
             </header>
 
-            <main className="py-16 max-w-5xl mx-auto px-6">
-                <section className="mb-24 grid md:grid-cols-2 gap-12 items-center">
+            <main className="py-10 sm:py-16 max-w-5xl mx-auto px-4 sm:px-6">
+                <section className="mb-14 sm:mb-24 grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 items-center">
                     <div>
                         <div className="flex items-center gap-3 mb-4">
                             <span className="bg-accent/10 p-2 rounded text-accent">
@@ -62,7 +62,7 @@ const UseCasesPage = () => {
                     </div>
                 </section>
 
-                <section className="mb-24 grid md:grid-cols-2 gap-12 items-center">
+                <section className="mb-14 sm:mb-24 grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 items-center">
                     <div className="md:order-2">
                         <div className="flex items-center gap-3 mb-4">
                             <span className="bg-accent/10 p-2 rounded text-accent">
@@ -99,7 +99,7 @@ const UseCasesPage = () => {
                     </div>
                 </section>
 
-                <section className="grid md:grid-cols-2 gap-12 items-center">
+                <section className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 items-center">
                     <div>
                         <div className="flex items-center gap-3 mb-4">
                             <span className="bg-accent/10 p-2 rounded text-accent">

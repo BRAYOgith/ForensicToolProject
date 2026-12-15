@@ -45,13 +45,13 @@ const LandingPage = () => {
         setTimeout(() => {
             setActiveFact((prev) => (prev + 1) % forensicBriefs.length);
             setIsFlipping(false);
-        }, 250);
+        }, 220);
     };
 
     useEffect(() => {
         const observerOptions = {
-            threshold: 0.1,
-            rootMargin: '0px 0px -50px 0px'
+            threshold: 0.08,
+            rootMargin: '0px 0px -30px 0px'
         };
 
         const observer = new IntersectionObserver((entries) => {
@@ -69,71 +69,71 @@ const LandingPage = () => {
     }, []);
 
     const technicalPillars = [
-        'Afro-XLMR Trained on 48k Kenyan Posts',
-        'NCIC Act 2008 Lexicon Alignment',
-        'English & Swahili Image OCR',
-        'SHA-256 Hash-Chained Audit Trail',
+        'Afro-XLMR on 48k Kenyan Posts',
+        'NCIC Act 2008 Alignment',
+        'English & Swahili OCR',
+        'SHA-256 Audit Chain',
         'Court-Ready PDF Dossiers'
     ];
 
     return (
-        <div className="bg-[var(--bg-color)] text-[var(--text-primary)] min-h-screen font-sans">
+        <div className="bg-[var(--bg-color)] text-[var(--text-primary)] min-h-screen font-sans overflow-x-hidden">
             <SEO
                 title="Forensic X Post Evidence & AI Defamation Audit"
                 description="Preserve X (Twitter) posts before deletion with Afro-XLMR defamation and NCIC hate speech classification, English and Swahili OCR, court-ready PDF dossiers, and blockchain anchoring."
                 canonical="https://chainforensix.com/"
             />
 
-            <header className="relative py-20 lg:py-28 px-6 overflow-hidden bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
-                <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-14 items-center relative z-10">
+            <header className="relative py-12 sm:py-20 lg:py-28 px-4 sm:px-6 overflow-hidden bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
+                <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center relative z-10">
                     <div className="reveal active">
-                        <span className="inline-block px-3 py-1 rounded-full bg-accent/10 text-accent font-bold tracking-widest uppercase text-xs mb-5">
+                        <span className="inline-block px-3 py-1 rounded-full bg-accent/10 text-accent font-bold tracking-widest uppercase text-xs mb-4">
                             Digital Evidence &amp; Legal Forensics
                         </span>
-                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6 leading-tight font-heading text-[var(--text-primary)]">
-                            Preserve X Posts as <br />
+                        <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-5 leading-tight font-heading text-[var(--text-primary)]">
+                            Preserve X Posts as <br className="hidden sm:inline" />
                             <span className="italic font-serif text-accent">Verifiable Digital Evidence.</span>
                         </h1>
-                        <p className="text-lg text-[var(--text-secondary)] mb-8 leading-relaxed max-w-xl">
+                        <p className="text-base sm:text-lg text-[var(--text-secondary)] mb-7 leading-relaxed max-w-xl">
                             Capture volatile X posts before deletion. Built with <strong>Afro-XLMR defamation and hate speech AI</strong>, <strong>English &amp; Swahili image OCR</strong>, <strong>court-ready PDF dossiers</strong>, and <strong>blockchain proof-of-existence</strong>.
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-4">
-                            <Link to="/login" className="btn-primary text-center">
+                        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+                            <Link to="/login" className="btn-primary w-full sm:w-auto text-sm">
                                 Start Free Analysis
                             </Link>
-                            <Link to="/pricing" className="px-7 py-3 border border-[var(--border-color)] rounded text-[var(--text-primary)] font-semibold hover:border-accent hover:text-accent bg-white transition-colors text-center">
-                                Mainnet Dossiers &amp; Licensing
+                            <Link to="/pricing" className="w-full sm:w-auto px-6 py-3 border border-[var(--border-color)] rounded-md text-[var(--text-primary)] font-semibold hover:border-accent hover:text-accent bg-white transition-colors text-center text-sm">
+                                Mainnet Dossiers &amp; M-Pesa Support
                             </Link>
                         </div>
-                        <p className="text-xs text-[var(--text-secondary)] mt-5">
+                        <p className="text-xs text-[var(--text-secondary)] mt-4 leading-relaxed">
                             Free Community Sandbox on Sepolia testnet. Client-funded Mainnet anchoring and institutional licensing available on demand.
                         </p>
                     </div>
 
-                    <div className="reveal active relative hidden lg:block">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-4 pt-10">
-                                <div className="bg-white p-6 rounded-lg shadow-soft border border-gray-200">
+                    <div className="reveal active relative">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                            <div className="space-y-3 sm:space-y-4 lg:pt-8">
+                                <div className="bg-white p-5 sm:p-6 rounded-lg shadow-soft border border-gray-200">
                                     <span className="text-xs font-bold uppercase tracking-widest text-accent">NLP Engine</span>
                                     <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">Afro-XLMR + NCIC</h3>
-                                    <p className="text-sm text-[var(--text-secondary)]">Trained on 48,000 Kenyan posts to triage Safe, Defamatory, and Hate Speech content.</p>
+                                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">Trained on 48,000 Kenyan posts to triage Safe, Defamatory, and Hate Speech content.</p>
                                 </div>
-                                <div className="bg-white p-6 rounded-lg shadow-soft border border-gray-200">
+                                <div className="bg-white p-5 sm:p-6 rounded-lg shadow-soft border border-gray-200">
                                     <span className="text-xs font-bold uppercase tracking-widest text-accent">Visual Analysis</span>
                                     <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">English &amp; Swahili OCR</h3>
-                                    <p className="text-sm text-[var(--text-secondary)]">Extracts hidden text from attached screenshots, flyers, and memes automatically.</p>
+                                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">Extracts hidden text from attached screenshots, flyers, and memes automatically.</p>
                                 </div>
                             </div>
-                            <div className="space-y-4">
-                                <div className="bg-white p-6 rounded-lg shadow-soft border border-gray-200">
+                            <div className="space-y-3 sm:space-y-4">
+                                <div className="bg-white p-5 sm:p-6 rounded-lg shadow-soft border border-gray-200">
                                     <span className="text-xs font-bold uppercase tracking-widest text-accent">Court Export</span>
                                     <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">PDF Forensic Dossiers</h3>
-                                    <p className="text-sm text-[var(--text-secondary)]">Structured reports with UTC timestamps, engagement metadata, charts, and verification hashes.</p>
+                                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">Structured reports with UTC timestamps, engagement metadata, charts, and verification hashes.</p>
                                 </div>
-                                <div className="bg-accent p-6 rounded-lg shadow-md text-white">
-                                    <span className="text-xs font-bold uppercase tracking-widest opacity-80">Chain of Custody</span>
-                                    <h3 className="font-bold text-2xl mt-1 mb-1">Tamper-Evident</h3>
-                                    <p className="text-sm opacity-95">AES encryption at rest, SHA-256 chained audit logs, and on-chain hash anchoring.</p>
+                                <div className="bg-accent p-5 sm:p-6 rounded-lg shadow-md text-white">
+                                    <span className="text-xs font-bold uppercase tracking-widest opacity-85">Chain of Custody</span>
+                                    <h3 className="font-bold text-xl sm:text-2xl mt-1 mb-1">Tamper-Evident</h3>
+                                    <p className="text-sm opacity-95 leading-relaxed">AES encryption at rest, SHA-256 chained audit logs, and on-chain hash anchoring.</p>
                                 </div>
                             </div>
                         </div>
@@ -141,11 +141,11 @@ const LandingPage = () => {
                 </div>
             </header>
 
-            <div className="border-b border-[var(--border-color)] bg-white py-6">
-                <div className="max-w-7xl mx-auto px-6 flex flex-wrap justify-center gap-x-10 gap-y-3 text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+            <div className="border-b border-[var(--border-color)] bg-white py-5">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap justify-center gap-x-6 sm:gap-x-10 gap-y-2.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                     {technicalPillars.map((pillar, i) => (
                         <span key={i} className="flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-accent"></span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"></span>
                             {pillar}
                         </span>
                     ))}
@@ -153,13 +153,13 @@ const LandingPage = () => {
             </div>
 
             <main>
-                <section className="py-20 px-6 bg-slate-50">
+                <section className="py-14 sm:py-20 px-4 sm:px-6 bg-slate-50">
                     <div className="max-w-4xl mx-auto text-center reveal">
-                        <span className="text-accent font-bold tracking-widest uppercase text-xs mb-4 block">Why Screenshots Fail in Court</span>
-                        <h2 className="text-3xl lg:text-5xl font-heading font-bold mb-8 text-[var(--text-primary)]">
+                        <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Why Screenshots Fail in Court</span>
+                        <h2 className="text-2xl sm:text-4xl lg:text-5xl font-heading font-bold mb-6 text-[var(--text-primary)] leading-tight">
                             From Volatile Posts to <span className="text-accent">Defensible Evidence</span>.
                         </h2>
-                        <div className="text-lg text-[var(--text-secondary)] leading-relaxed space-y-5">
+                        <div className="text-base sm:text-lg text-[var(--text-secondary)] leading-relaxed space-y-4">
                             <p>
                                 A defamatory post or coordinated harassment campaign can be deleted in seconds, while plain browser screenshots are routinely challenged in court as edited or incomplete.
                             </p>
@@ -170,19 +170,19 @@ const LandingPage = () => {
                     </div>
                 </section>
 
-                <section className="py-20 px-6 bg-[var(--bg-secondary)] border-y border-[var(--border-color)] relative overflow-hidden">
+                <section className="py-14 sm:py-20 px-4 sm:px-6 bg-[var(--bg-secondary)] border-y border-[var(--border-color)] relative overflow-hidden">
                     <div className="max-w-7xl mx-auto">
-                        <div className="text-center mb-14 reveal">
-                            <h2 className="text-3xl font-heading font-bold mb-4">Who ChainForensix Serves</h2>
-                            <p className="text-[var(--text-secondary)]">Click any capability below to inspect how it protects your case or investigation.</p>
+                        <div className="text-center mb-10 sm:mb-14 reveal">
+                            <h2 className="text-2xl sm:text-3xl font-heading font-bold mb-3">Who ChainForensix Serves</h2>
+                            <p className="text-sm sm:text-base text-[var(--text-secondary)]">Tap any capability below to inspect how it protects your case or investigation.</p>
                         </div>
-                        <div className="grid lg:grid-cols-2 gap-8">
-                            <article className="glass-card p-8 sm:p-10 rounded-2xl reveal bg-white border border-[var(--border-color)]">
-                                <h3 className="text-2xl font-black mb-4 text-[var(--text-primary)] uppercase tracking-tight">For Victims &amp; Legal Counsel</h3>
-                                <p className="text-[var(--text-secondary)] text-base mb-8 leading-relaxed">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+                            <article className="glass-card p-5 sm:p-8 lg:p-10 rounded-2xl reveal bg-white border border-[var(--border-color)]">
+                                <h3 className="text-xl sm:text-2xl font-black mb-3 text-[var(--text-primary)] uppercase tracking-tight">For Victims &amp; Legal Counsel</h3>
+                                <p className="text-[var(--text-secondary)] text-sm sm:text-base mb-6 leading-relaxed">
                                     Preserve online defamation, cyberstalking, and hate speech before accounts go private or delete posts.
                                 </p>
-                                <div className="space-y-4 mb-10">
+                                <div className="space-y-3.5 mb-8">
                                     {[
                                         { title: 'One-Paste URL Capture', desc: 'Paste any X status URL or Post ID to capture full post text, timestamps, author metadata, media URLs, and engagement figures.' },
                                         { title: 'Swahili & English OCR', desc: 'Automatically extracts text embedded inside screenshots and images so abuse hidden in visual attachments is never missed.' },
@@ -192,15 +192,15 @@ const LandingPage = () => {
                                         <button
                                             key={i}
                                             type="button"
-                                            className="w-full text-left cursor-pointer block"
+                                            className="w-full text-left cursor-pointer block py-1"
                                             onClick={() => setActivePointSeeker(i)}
                                             onMouseEnter={() => setActivePointSeeker(i)}
                                         >
                                             <div className="flex gap-3 items-center mb-1">
-                                                <div className={`w-2 h-2 rounded-full transition-all duration-300 ${activePointSeeker === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
+                                                <div className={`w-2 h-2 rounded-full shrink-0 transition-all duration-300 ${activePointSeeker === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
                                                 <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointSeeker === i ? 'text-accent' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
                                             </div>
-                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointSeeker === i ? 'max-h-28 opacity-100 mt-2' : 'max-h-0 opacity-0'}`}>
+                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointSeeker === i ? 'max-h-44 opacity-100 mt-1.5' : 'max-h-0 opacity-0'}`}>
                                                 <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
                                                     {item.desc}
                                                 </p>
@@ -208,22 +208,22 @@ const LandingPage = () => {
                                         </button>
                                     ))}
                                 </div>
-                                <div className="flex flex-wrap gap-6 items-center">
-                                    <Link to="/login" className="inline-block text-accent font-bold border-b border-accent/40 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-sm">
+                                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-6 items-start sm:items-center">
+                                    <Link to="/login" className="inline-block text-accent font-bold border-b border-accent/40 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-xs sm:text-sm">
                                         Start Free Capture &rarr;
                                     </Link>
-                                    <Link to="/pricing#inquiry" className="inline-block text-[var(--text-secondary)] font-semibold hover:text-accent transition-colors text-sm">
-                                        Request Done-For-You Dossier
+                                    <Link to="/pricing#sponsor" className="inline-block text-[var(--text-secondary)] font-semibold hover:text-accent transition-colors text-xs sm:text-sm">
+                                        Pay for Mainnet Dossier
                                     </Link>
                                 </div>
                             </article>
 
-                            <article className="glass-card p-8 sm:p-10 rounded-2xl reveal bg-white border border-[var(--border-color)]">
-                                <h3 className="text-2xl font-black mb-4 text-[var(--text-primary)] uppercase tracking-tight">For NGOs, Media &amp; Investigators</h3>
-                                <p className="text-[var(--text-secondary)] text-base mb-8 leading-relaxed">
+                            <article className="glass-card p-5 sm:p-8 lg:p-10 rounded-2xl reveal bg-white border border-[var(--border-color)]">
+                                <h3 className="text-xl sm:text-2xl font-black mb-3 text-[var(--text-primary)] uppercase tracking-tight">For NGOs, Media &amp; Investigators</h3>
+                                <p className="text-[var(--text-secondary)] text-sm sm:text-base mb-6 leading-relaxed">
                                     Monitor hate speech, election disinformation, and coordinated harassment with verifiable chain-of-custody.
                                 </p>
-                                <div className="space-y-4 mb-10">
+                                <div className="space-y-3.5 mb-8">
                                     {[
                                         { title: 'Keyword Discovery & Capture', desc: 'Search recent matching X posts directly inside the workspace without needing exact post URLs beforehand.' },
                                         { title: 'Encrypted Evidence Vault', desc: 'Sensitive evidence fields are encrypted at rest with AES and accessed only by authorized investigators.' },
@@ -233,15 +233,15 @@ const LandingPage = () => {
                                         <button
                                             key={i}
                                             type="button"
-                                            className="w-full text-left cursor-pointer block"
+                                            className="w-full text-left cursor-pointer block py-1"
                                             onClick={() => setActivePointInv(i)}
                                             onMouseEnter={() => setActivePointInv(i)}
                                         >
                                             <div className="flex gap-3 items-center mb-1">
-                                                <div className={`w-2 h-2 rounded-full transition-all duration-300 ${activePointInv === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
+                                                <div className={`w-2 h-2 rounded-full shrink-0 transition-all duration-300 ${activePointInv === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
                                                 <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointInv === i ? 'text-accent' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
                                             </div>
-                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointInv === i ? 'max-h-28 opacity-100 mt-2' : 'max-h-0 opacity-0'}`}>
+                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointInv === i ? 'max-h-44 opacity-100 mt-1.5' : 'max-h-0 opacity-0'}`}>
                                                 <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
                                                     {item.desc}
                                                 </p>
@@ -249,11 +249,11 @@ const LandingPage = () => {
                                         </button>
                                     ))}
                                 </div>
-                                <div className="flex flex-wrap gap-6 items-center">
-                                    <Link to="/pricing#licensing" className="inline-block text-accent font-bold border-b border-accent/40 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-sm">
+                                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-6 items-start sm:items-center">
+                                    <Link to="/pricing#licensing" className="inline-block text-accent font-bold border-b border-accent/40 pb-1 hover:text-[var(--text-primary)] hover:border-[var(--text-primary)] transition-all uppercase tracking-wider text-xs sm:text-sm">
                                         Institutional Licensing &rarr;
                                     </Link>
-                                    <Link to="/docs" className="inline-block text-[var(--text-secondary)] font-semibold hover:text-accent transition-colors text-sm">
+                                    <Link to="/docs" className="inline-block text-[var(--text-secondary)] font-semibold hover:text-accent transition-colors text-xs sm:text-sm">
                                         Read Technical Docs
                                     </Link>
                                 </div>
@@ -262,17 +262,17 @@ const LandingPage = () => {
                     </div>
                 </section>
 
-                <section className="py-20 px-6 bg-slate-50">
+                <section className="py-14 sm:py-20 px-4 sm:px-6 bg-slate-50">
                     <div className="max-w-7xl mx-auto">
-                        <div className="text-center mb-14 reveal">
-                            <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Transparent Model</span>
-                            <h2 className="text-3xl font-heading font-bold">How ChainForensix Operates Today</h2>
-                            <p className="text-[var(--text-secondary)] mt-3 max-w-2xl mx-auto">
-                                Built as an independent forensic startup in Kenya. We keep self-serve testing free while offering paid mainnet upgrades, institutional licensing, and community sponsorship.
+                        <div className="text-center mb-10 sm:mb-14 reveal">
+                            <span className="text-accent font-bold tracking-widest uppercase text-xs mb-2 block">Transparent Model</span>
+                            <h2 className="text-2xl sm:text-3xl font-heading font-bold">How ChainForensix Operates Today</h2>
+                            <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-3 max-w-2xl mx-auto">
+                                Built as an independent forensic startup in Kenya. Self-serve testing stays free while paid mainnet dossiers, institutional licensing, and M-Pesa/card sponsorships fund our mainnet rollout.
                             </p>
                         </div>
 
-                        <div className="grid md:grid-cols-3 gap-8">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
                             {[
                                 {
                                     tag: 'Free Sandbox',
@@ -284,28 +284,28 @@ const LandingPage = () => {
                                 {
                                     tag: 'Pay-Per-Case',
                                     title: 'Client-Funded Mainnet Dossier',
-                                    desc: 'Need permanent mainnet anchoring and a court-ready PDF dossier for active litigation? Request on-demand mainnet anchoring funded per case.',
-                                    ctaLabel: 'Request Mainnet Dossier',
-                                    ctaTo: '/pricing#inquiry'
+                                    desc: 'Need permanent mainnet anchoring and a court-ready PDF dossier for active litigation? Pay per case via M-Pesa or card.',
+                                    ctaLabel: 'Pay via M-Pesa / Card',
+                                    ctaTo: '/pricing#sponsor'
                                 },
                                 {
                                     tag: 'Partners & Sponsors',
                                     title: 'License, Acquire, or Sponsor',
                                     desc: 'Law firms, NGOs, and civic-tech funders can license the platform, acquire the full system, or sponsor our public mainnet migration.',
                                     ctaLabel: 'Explore Options',
-                                    ctaTo: '/pricing#sponsor'
+                                    ctaTo: '/pricing#licensing'
                                 }
                             ].map((item, i) => (
-                                <div key={i} className="card-base bg-white shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 reveal flex flex-col justify-between">
+                                <div key={i} className="card-base bg-white shadow-sm hover:shadow-md transition-all duration-300 reveal flex flex-col justify-between">
                                     <div>
                                         <span className="text-xs font-bold uppercase tracking-widest text-accent">{item.tag}</span>
-                                        <div className="w-10 h-1 bg-accent mt-2 mb-5"></div>
+                                        <div className="w-10 h-1 bg-accent mt-2 mb-4"></div>
                                         <h3 className="text-xl font-bold mb-3 font-heading text-[var(--text-primary)]">{item.title}</h3>
                                         <p className="text-[var(--text-secondary)] leading-relaxed text-sm mb-6">
                                             {item.desc}
                                         </p>
                                     </div>
-                                    <Link to={item.ctaTo} className="text-sm font-bold text-accent hover:underline uppercase tracking-wider">
+                                    <Link to={item.ctaTo} className="text-xs sm:text-sm font-bold text-accent hover:underline uppercase tracking-wider">
                                         {item.ctaLabel} &rarr;
                                     </Link>
                                 </div>
@@ -314,15 +314,15 @@ const LandingPage = () => {
                     </div>
                 </section>
 
-                <section className="py-20 px-6 bg-white border-y border-[var(--border-color)] overflow-hidden relative">
-                    <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-14 items-center">
+                <section className="py-14 sm:py-20 px-4 sm:px-6 bg-white border-y border-[var(--border-color)] overflow-hidden relative">
+                    <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
                         <div className="reveal order-2 lg:order-1 relative">
-                            <span className="text-accent font-bold tracking-widest uppercase text-xs mb-4 block">Founder &amp; Architecture</span>
-                            <h2 className="text-4xl font-heading font-bold mb-6 text-[var(--text-primary)]">
-                                Built for Accountability, <br />
+                            <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Founder &amp; Architecture</span>
+                            <h2 className="text-3xl sm:text-4xl font-heading font-bold mb-5 text-[var(--text-primary)] leading-tight">
+                                Built for Accountability, <br className="hidden sm:inline" />
                                 <span className="text-[var(--text-secondary)] italic font-serif">Engineered in Kenya.</span>
                             </h2>
-                            <div className="space-y-5 text-[var(--text-secondary)] leading-relaxed text-sm lg:text-base">
+                            <div className="space-y-4 text-[var(--text-secondary)] leading-relaxed text-sm sm:text-base">
                                 <p>
                                     ChainForensix was engineered by <strong>Brian Njoki</strong>, a technology security and digital forensics consultant specializing in blockchain-secured digital evidence, social media forensics, and IT audit governance.
                                 </p>
@@ -330,11 +330,11 @@ const LandingPage = () => {
                                     Drawing from public-sector IT security audit experience with the Internal Audit Sector at Nairobi City County Government, the platform combines practical legal workflows with rigorous access controls, field-level AES encryption, and tamper-evident logging.
                                 </p>
                                 <p className="italic font-medium text-[var(--text-primary)] border-l-4 border-accent pl-4">
-                                    "Our mission is to make legally defensible digital evidence accessible across Kenya, East Africa, and beyond—so online harm cannot simply be erased."
+                                    "Our mission is to make legally defensible digital evidence accessible across Kenya, East Africa, and beyond so online harm cannot simply be erased."
                                 </p>
                             </div>
                             <div className="mt-6">
-                                <h4 className="text-xl font-bold text-[var(--text-primary)]">Brian Njoki</h4>
+                                <h4 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">Brian Njoki</h4>
                                 <p className="text-[var(--text-secondary)] text-xs uppercase tracking-widest mt-1">Founder &amp; Lead Forensic Architect</p>
                             </div>
                             <div className="mt-6 flex flex-wrap gap-3 items-center">
@@ -353,36 +353,33 @@ const LandingPage = () => {
                         <div className="order-1 lg:order-2 reveal">
                             <button
                                 type="button"
-                                className="relative book-wrapper cursor-pointer group h-[440px] w-full text-left"
+                                className="relative block cursor-pointer group w-full text-left"
                                 onClick={handleNextFact}
                                 aria-label="Next forensic architecture highlight"
                             >
-                                <div className="absolute inset-0 transform translate-x-2 translate-y-2 rounded-xl bg-gray-100 border border-gray-200 shadow-md"></div>
-                                <div className="absolute inset-0 transform translate-x-1 translate-y-1 rounded-xl bg-gray-50 border border-gray-200 shadow-md"></div>
-
-                                <div className={`book-card relative w-full h-full bg-slate-900 rounded-xl shadow-2xl overflow-hidden ${isFlipping ? 'opacity-80 scale-[0.99]' : ''}`}>
+                                <div className={`relative w-full min-h-[340px] sm:min-h-[400px] bg-slate-900 rounded-xl shadow-xl overflow-hidden transition-all duration-300 ${isFlipping ? 'opacity-80 scale-[0.99]' : ''}`}>
                                     <div className={`absolute inset-0 bg-gradient-to-br ${forensicBriefs[activeFact].color} opacity-95 transition-all duration-500`}></div>
 
-                                    <div className="relative z-10 h-full flex flex-col items-center justify-center p-8 text-center text-white">
-                                        <span className="inline-block bg-white/20 backdrop-blur-sm px-4 py-1 rounded-full text-xs font-bold tracking-widest uppercase mb-5 border border-white/15">
+                                    <div className="relative z-10 min-h-[340px] sm:min-h-[400px] flex flex-col items-center justify-center p-6 sm:p-8 text-center text-white">
+                                        <span className="inline-block bg-white/20 backdrop-blur-sm px-3.5 py-1 rounded-full text-xs font-bold tracking-widest uppercase mb-4 border border-white/15">
                                             Architecture Highlight
                                         </span>
-                                        <h3 className="text-3xl font-black font-heading mb-4 uppercase leading-tight">
+                                        <h3 className="text-2xl sm:text-3xl font-black font-heading mb-4 uppercase leading-tight">
                                             {forensicBriefs[activeFact].title}
                                         </h3>
-                                        <div className="w-16 h-1 bg-white/50 mb-6 rounded-full"></div>
-                                        <p className="text-base sm:text-lg leading-relaxed font-medium opacity-95 max-w-md">
+                                        <div className="w-14 h-1 bg-white/50 mb-5 rounded-full"></div>
+                                        <p className="text-sm sm:text-base leading-relaxed font-medium opacity-95 max-w-md">
                                             {forensicBriefs[activeFact].fact}
                                         </p>
-                                        <div className="mt-8 text-xs font-mono opacity-75">
+                                        <div className="mt-6 text-xs font-mono opacity-80">
                                             {forensicBriefs[activeFact].category} | {activeFact + 1} / {forensicBriefs.length}
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="absolute -bottom-9 w-full text-center">
-                                    <span className="text-xs text-[var(--text-secondary)] font-bold uppercase tracking-widest inline-flex items-center gap-2">
-                                        Click Card for Next Highlight &rarr;
+                                <div className="mt-3 text-center">
+                                    <span className="text-xs text-[var(--text-secondary)] font-bold uppercase tracking-widest">
+                                        Tap Card for Next Highlight &rarr;
                                     </span>
                                 </div>
                             </button>
@@ -390,36 +387,36 @@ const LandingPage = () => {
                     </div>
                 </section>
 
-                <section className="py-20 px-6 bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
+                <section className="py-14 sm:py-20 px-4 sm:px-6 bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
                     <div className="max-w-5xl mx-auto text-center reveal">
                         <span className="text-accent font-bold tracking-widest uppercase text-xs mb-3 block">Mainnet Migration Campaign</span>
-                        <h2 className="text-3xl font-heading font-bold mb-4">Help Us Bring ChainForensix to Production Mainnet</h2>
-                        <p className="text-[var(--text-secondary)] max-w-2xl mx-auto mb-8 leading-relaxed">
-                            ChainForensix is currently bootstrapped. Every sponsorship, paid certified dossier, or institutional license directly funds permanent Layer-2 mainnet deployment, higher X API limits, and free protection for victims of online abuse.
+                        <h2 className="text-2xl sm:text-3xl font-heading font-bold mb-4">Help Us Bring ChainForensix to Production Mainnet</h2>
+                        <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl mx-auto mb-8 leading-relaxed">
+                            ChainForensix is currently bootstrapped. Every M-Pesa donation, paid certified dossier, or institutional license directly funds permanent Layer-2 mainnet deployment, higher X API limits, and free protection for victims of online abuse.
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                            <Link to="/pricing#sponsor" className="btn-primary">
-                                Become a Founding Sponsor
+                        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
+                            <Link to="/pricing#sponsor" className="btn-primary w-full sm:w-auto text-sm">
+                                Support via M-Pesa / Card
                             </Link>
-                            <Link to="/pricing#licensing" className="px-7 py-3 border border-[var(--border-color)] rounded bg-white text-[var(--text-primary)] font-semibold hover:border-accent hover:text-accent transition-colors">
+                            <Link to="/pricing#licensing" className="w-full sm:w-auto px-6 py-3 border border-[var(--border-color)] rounded-md bg-white text-[var(--text-primary)] font-semibold hover:border-accent hover:text-accent transition-colors text-sm text-center">
                                 License or Acquire Platform
                             </Link>
                         </div>
                     </div>
                 </section>
 
-                <section className="py-20 px-6 bg-accent text-white text-center">
+                <section className="py-14 sm:py-20 px-4 sm:px-6 bg-accent text-white text-center">
                     <div className="max-w-4xl mx-auto reveal">
-                        <h2 className="text-4xl font-heading font-bold mb-6">Ready to Preserve Your Evidence?</h2>
-                        <p className="text-lg opacity-95 mb-10 max-w-2xl mx-auto">
-                            Capture posts before they disappear. Start free in the Community Sandbox or request a client-funded Mainnet Certified Dossier today.
+                        <h2 className="text-3xl sm:text-4xl font-heading font-bold mb-5">Ready to Preserve Your Evidence?</h2>
+                        <p className="text-base sm:text-lg opacity-95 mb-8 max-w-2xl mx-auto">
+                            Capture posts before they disappear. Start free in the Community Sandbox or fund a Mainnet Certified Dossier via M-Pesa or card.
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                            <Link to="/login" className="bg-white text-accent px-8 py-4 rounded font-bold uppercase tracking-widest hover:bg-gray-100 transition-colors shadow-lg">
+                        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
+                            <Link to="/login" className="w-full sm:w-auto bg-white text-accent px-7 py-3.5 rounded-md font-bold uppercase tracking-wider hover:bg-gray-100 transition-colors shadow-lg text-sm">
                                 Start Free Analysis
                             </Link>
-                            <Link to="/pricing#inquiry" className="border border-white/40 text-white px-8 py-4 rounded font-bold uppercase tracking-widest hover:bg-white/10 transition-colors">
-                                Request Certified Dossier
+                            <Link to="/pricing#sponsor" className="w-full sm:w-auto border border-white/40 text-white px-7 py-3.5 rounded-md font-bold uppercase tracking-wider hover:bg-white/10 transition-colors text-sm">
+                                Request Mainnet Dossier
                             </Link>
                         </div>
                     </div>

@@ -120,19 +120,16 @@ function ProtectedRoute({ children }) {
 function MainLayout() {
   const location = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('token'));
-
-  // Theme State
-  // We don't store "theme" in local storage anymore for mode; mode is determined by route.
-  // We only store "accessibility" (pwd).
   const [isPwdMode, setIsPwdMode] = useState(localStorage.getItem('pwd') === 'true');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    // Determine Theme Mode based on Route
     const path = location.pathname;
     const isTechRoute = ['/login', '/analyze', '/retrieve', '/report', '/activate', '/reset-password', '/admin'].some(r => path.startsWith(r));
     const mode = isTechRoute ? 'tech' : 'consultancy';
 
     document.body.setAttribute('data-theme-mode', mode);
+    setIsMobileMenuOpen(false);
   }, [location]);
 
   useEffect(() => {
@@ -195,24 +192,26 @@ function MainLayout() {
   const togglePwd = () => setIsPwdMode(prev => !prev);
 
   return (
-    <div className="min-h-screen flex flex-col font-sans transition-colors duration-300">
+    <div className="min-h-screen flex flex-col font-sans transition-colors duration-300 overflow-x-hidden">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-orange-500 focus:text-white focus:rounded-md">
         Skip to main content
       </a>
 
-      <nav role="navigation" aria-label="Main Navigation" className="bg-[var(--bg-color)]/80 backdrop-blur-md border-b border-[var(--border-color)] px-6 py-4 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center">
-          <Link to="/" className="flex items-center gap-3 text-2xl font-bold text-[var(--text-primary)] mb-4 sm:mb-0 group" aria-label="ChainForensix Home">
-            <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-white/10">
+      <nav role="navigation" aria-label="Main Navigation" className="bg-[var(--bg-color)]/95 backdrop-blur-md border-b border-[var(--border-color)] px-4 sm:px-6 py-3 sm:py-4 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto flex justify-between items-center gap-3">
+          <Link to="/" className="flex items-center gap-2.5 text-xl sm:text-2xl font-bold text-[var(--text-primary)] shrink-0 group" aria-label="ChainForensix Home">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center overflow-hidden border border-white/10 shrink-0">
               <img src="/logo.png" alt="" role="presentation" className="w-full h-full object-cover" />
             </div>
             <span className="tracking-tight font-heading">ChainForensix</span>
           </Link>
-          <div className="flex flex-wrap justify-center items-center gap-6">
-            <div className="flex items-center gap-2 border-r border-[var(--border-color)] pr-6 mr-2">
+
+          <div className="hidden lg:flex items-center gap-5">
+            <div className="flex items-center gap-2 border-r border-[var(--border-color)] pr-5">
               <button
+                type="button"
                 onClick={togglePwd}
-                className={`p-2 rounded-lg bg-[var(--bg-secondary)] transition-all text-xs font-bold uppercase tracking-widest ${isPwdMode ? 'text-orange-500 border border-orange-500/30' : 'text-[var(--text-primary)] hover:text-accent'}`}
+                className={`px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] transition-all text-xs font-bold uppercase tracking-widest ${isPwdMode ? 'text-orange-500 border border-orange-500/30' : 'text-[var(--text-primary)] hover:text-accent'}`}
                 title="Toggle Accessibility Mode"
                 aria-pressed={isPwdMode}
               >
@@ -222,14 +221,14 @@ function MainLayout() {
 
             {!isAuthenticated ? (
               <>
-                <Link to="/" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Home</Link>
-                <Link to="/pricing" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Pricing &amp; Support</Link>
-                <Link to="/methodology" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Methodology</Link>
-                <Link to="/use-cases" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Use Cases</Link>
-                <Link to="/docs" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Docs</Link>
+                <Link to="/" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Home</Link>
+                <Link to="/pricing" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Pricing &amp; Support</Link>
+                <Link to="/methodology" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Methodology</Link>
+                <Link to="/use-cases" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Use Cases</Link>
+                <Link to="/docs" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Docs</Link>
                 <Link
                   to="/login"
-                  className="bg-accent text-white hover:opacity-90 font-semibold text-sm uppercase tracking-wider px-5 py-2.5 rounded-md transition-all shadow-sm"
+                  className="bg-accent text-white hover:opacity-90 font-semibold text-xs uppercase tracking-wider px-4 py-2.5 rounded-md transition-all shadow-sm"
                 >
                   Start Free
                 </Link>
@@ -237,24 +236,27 @@ function MainLayout() {
             ) : (
               <>
                 {localStorage.getItem('is_admin') === '1' ? (
-                  <Link to="/admin" className="text-cyan-400 hover:text-cyan-300 font-bold text-base transition-colors border border-cyan-500/30 px-3 py-1 rounded-lg bg-cyan-500/10">Admin Dashboard</Link>
+                  <Link to="/admin" className="text-cyan-400 hover:text-cyan-300 font-bold text-sm transition-colors border border-cyan-500/30 px-3 py-1 rounded-lg bg-cyan-500/10">Admin Dashboard</Link>
                 ) : (
                   <>
-                    <Link to="/analyze" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Analysis</Link>
-                    <Link to="/retrieve" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Evidence</Link>
-                    <Link to="/report" className="text-[var(--text-secondary)] hover:text-accent font-medium text-base transition-colors">Reports</Link>
+                    <Link to="/analyze" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Analysis</Link>
+                    <Link to="/retrieve" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Evidence</Link>
+                    <Link to="/report" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Reports</Link>
+                    <Link to="/pricing" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Support</Link>
                   </>
                 )}
                 <button
+                  type="button"
                   onClick={handleEnrollPasskey}
-                  className="text-emerald-400 hover:text-emerald-600 font-medium text-base transition-colors ml-4"
+                  className="text-emerald-400 hover:text-emerald-600 font-medium text-sm transition-colors ml-2"
                   aria-label="Enroll Passkey"
                 >
                   Enroll Passkey
                 </button>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="text-red-400 hover:text-red-600 font-medium text-base transition-colors ml-4"
+                  className="text-red-400 hover:text-red-600 font-medium text-sm transition-colors ml-2"
                   aria-label="Logout"
                 >
                   Logout
@@ -262,7 +264,83 @@ function MainLayout() {
               </>
             )}
           </div>
+
+          <div className="flex lg:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={togglePwd}
+              className={`px-2 py-1.5 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-bold uppercase tracking-wider ${isPwdMode ? 'text-orange-500 border-orange-500/40' : 'text-[var(--text-primary)]'}`}
+              title="Toggle Accessibility Mode"
+              aria-pressed={isPwdMode}
+            >
+              PWD
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(prev => !prev)}
+              className="p-2 rounded-md border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-primary)]"
+              aria-label="Toggle navigation menu"
+              aria-expanded={isMobileMenuOpen}
+            >
+              {isMobileMenuOpen ? (
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
+
+        {isMobileMenuOpen && (
+          <div className="lg:hidden mt-3 pt-3 border-t border-[var(--border-color)] flex flex-col gap-2">
+            {!isAuthenticated ? (
+              <>
+                <Link to="/" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Home</Link>
+                <Link to="/pricing" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Pricing &amp; Support</Link>
+                <Link to="/methodology" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Methodology</Link>
+                <Link to="/use-cases" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Use Cases</Link>
+                <Link to="/docs" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Docs</Link>
+                <Link
+                  to="/login"
+                  className="mt-2 w-full text-center bg-accent text-white font-bold text-sm uppercase tracking-wider px-4 py-3 rounded-md shadow-sm"
+                >
+                  Start Free Analysis
+                </Link>
+              </>
+            ) : (
+              <>
+                {localStorage.getItem('is_admin') === '1' ? (
+                  <Link to="/admin" className="px-3 py-2.5 rounded-md text-cyan-400 font-bold text-base">Admin Dashboard</Link>
+                ) : (
+                  <>
+                    <Link to="/analyze" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Analysis</Link>
+                    <Link to="/retrieve" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Evidence</Link>
+                    <Link to="/report" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Reports</Link>
+                    <Link to="/pricing" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Support &amp; Mainnet</Link>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleEnrollPasskey}
+                  className="text-left px-3 py-2.5 rounded-md text-emerald-400 font-medium text-base"
+                >
+                  Enroll Passkey
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="text-left px-3 py-2.5 rounded-md text-red-400 font-medium text-base"
+                >
+                  Logout
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </nav>
 
       <main id="main-content" role="main" className="flex-1 flex flex-col">
@@ -281,7 +359,7 @@ function MainLayout() {
             path="/analyze"
             element={
               <UserProtectedRoute>
-                <div className="flex items-center justify-center p-6 w-full h-full flex-1">
+                <div className="flex items-center justify-center p-3 sm:p-6 w-full h-full flex-1">
                   <div className="w-full max-w-4xl">
                     <FetchPage />
                   </div>
@@ -293,7 +371,7 @@ function MainLayout() {
             path="/retrieve"
             element={
               <UserProtectedRoute>
-                <div className="flex items-center justify-center p-6 w-full h-full flex-1">
+                <div className="flex items-center justify-center p-3 sm:p-6 w-full h-full flex-1">
                   <div className="w-full max-w-4xl">
                     <RetrievePage />
                   </div>
@@ -305,7 +383,7 @@ function MainLayout() {
             path="/report"
             element={
               <UserProtectedRoute>
-                <div className="flex items-center justify-center p-6 w-full h-full flex-1">
+                <div className="flex items-center justify-center p-3 sm:p-6 w-full h-full flex-1">
                   <div className="w-full max-w-4xl">
                     <ReportPage />
                   </div>
@@ -317,7 +395,7 @@ function MainLayout() {
             path="/admin"
             element={
               <AdminProtectedRoute>
-                <div className="flex items-center justify-center p-6 w-full h-full flex-1">
+                <div className="flex items-center justify-center p-3 sm:p-6 w-full h-full flex-1">
                   <div className="w-full">
                     <AdminDashboard />
                   </div>

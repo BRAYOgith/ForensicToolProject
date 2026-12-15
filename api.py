@@ -698,6 +698,24 @@ def init_db():
             status TEXT DEFAULT 'pending',
             created_at TEXT
         );
+        CREATE TABLE IF NOT EXISTS payment_transactions (
+            id SERIAL PRIMARY KEY,
+            reference TEXT UNIQUE,
+            checkout_request_id TEXT,
+            merchant_request_id TEXT,
+            provider TEXT NOT NULL,
+            phone TEXT,
+            email TEXT,
+            donor_name TEXT,
+            amount INTEGER NOT NULL,
+            currency TEXT DEFAULT 'KES',
+            purpose TEXT,
+            status TEXT DEFAULT 'pending',
+            receipt_number TEXT,
+            result_desc TEXT,
+            created_at TEXT,
+            updated_at TEXT
+        );
         ''')
         raw_conn.commit()
         cur.close()
@@ -824,6 +842,24 @@ def init_db():
         message TEXT,
         status TEXT DEFAULT 'pending',
         created_at TEXT
+    )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS payment_transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        reference TEXT UNIQUE,
+        checkout_request_id TEXT,
+        merchant_request_id TEXT,
+        provider TEXT NOT NULL,
+        phone TEXT,
+        email TEXT,
+        donor_name TEXT,
+        amount INTEGER NOT NULL,
+        currency TEXT DEFAULT 'KES',
+        purpose TEXT,
+        status TEXT DEFAULT 'pending',
+        receipt_number TEXT,
+        result_desc TEXT,
+        created_at TEXT,
+        updated_at TEXT
     )''')
     columns = [row[1] for row in c.fetchall()]
     if 'is_active' not in columns:
@@ -4061,6 +4097,288 @@ def admin_workload_report(current_user):
         for r in rows
     ]
     return jsonify({'workload': workload})
+
+def normalize_kenyan_phone(raw_phone):
+    cleaned = re.sub(r'[\s\-\(\)\+]', '', str(raw_phone or ''))
+    if cleaned.startswith('0') and len(cleaned) == 10 and cleaned[1] in ('7', '1'):
+        return '254' + cleaned[1:]
+    if cleaned.startswith('254') and len(cleaned) == 12 and cleaned[3] in ('7', '1'):
+        return cleaned
+    if len(cleaned) == 9 and cleaned[0] in ('7', '1'):
+        return '254' + cleaned
+    return None
+
+def get_mpesa_base_url():
+    env = (os.getenv('MPESA_ENV') or 'sandbox').strip().lower()
+    return 'https://api.safaricom.co.ke' if env == 'live' else 'https://sandbox.safaricom.co.ke'
+
+def is_mpesa_stk_configured():
+    return all([
+        os.getenv('MPESA_CONSUMER_KEY'),
+        os.getenv('MPESA_CONSUMER_SECRET'),
+        os.getenv('MPESA_SHORTCODE'),
+        os.getenv('MPESA_PASSKEY'),
+    ])
+
+@app.route('/payments/config', methods=['GET'])
+def payments_config():
+    return jsonify({
+        'mpesa_stk_enabled': is_mpesa_stk_configured(),
+        'paystack_api_enabled': bool(os.getenv('PAYSTACK_SECRET_KEY')),
+        'paystack_payment_url': os.getenv('PAYSTACK_PAYMENT_URL', ''),
+        'mchanga_url': os.getenv('MCHANGA_URL', ''),
+        'card_donate_url': os.getenv('CARD_DONATE_URL', ''),
+        'mpesa_paybill': os.getenv('MPESA_PAYBILL', ''),
+        'mpesa_till': os.getenv('MPESA_TILL', ''),
+        'mpesa_account_name': os.getenv('MPESA_ACCOUNT_NAME', 'CHAINFORENSIX'),
+        'mpesa_pochi_phone': os.getenv('MPESA_POCHI_PHONE', ''),
+        'crypto_wallet': os.getenv('CRYPTO_WALLET_ADDRESS', ''),
+    }), 200
+
+@app.route('/payments/mpesa/stk-push', methods=['POST'])
+@limiter.limit("10 per minute")
+def mpesa_stk_push():
+    data = request.get_json() or {}
+    phone = normalize_kenyan_phone(data.get('phone'))
+    purpose = (data.get('purpose') or 'Mainnet Migration Support').strip()[:80]
+    donor_name = (data.get('name') or 'Supporter').strip()[:80]
+    email = (data.get('email') or '').strip()[:120]
+
+    if not phone:
+        return jsonify({'error': 'Enter a valid Kenyan M-Pesa number (e.g., 07XX XXX XXX or 01XX XXX XXX).'}), 400
+
+    try:
+        amount = int(round(float(data.get('amount', 0))))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Enter a valid KES amount.'}), 400
+
+    if amount < 10 or amount > 150000:
+        return jsonify({'error': 'M-Pesa amount must be between KES 10 and KES 150,000.'}), 400
+
+    if not is_mpesa_stk_configured():
+        redirect_url = os.getenv('PAYSTACK_PAYMENT_URL') or os.getenv('MCHANGA_URL') or ''
+        return jsonify({
+            'error': 'Direct M-Pesa STK Push credentials are not yet activated on the server.',
+            'fallback_redirect_url': redirect_url,
+            'mpesa_till': os.getenv('MPESA_TILL', ''),
+            'mpesa_paybill': os.getenv('MPESA_PAYBILL', ''),
+            'mpesa_account_name': os.getenv('MPESA_ACCOUNT_NAME', 'CHAINFORENSIX'),
+            'mpesa_pochi_phone': os.getenv('MPESA_POCHI_PHONE', '')
+        }), 503
+
+    try:
+        base_url = get_mpesa_base_url()
+        consumer_key = os.getenv('MPESA_CONSUMER_KEY')
+        consumer_secret = os.getenv('MPESA_CONSUMER_SECRET')
+        shortcode = os.getenv('MPESA_SHORTCODE')
+        party_b = os.getenv('MPESA_PARTY_B') or shortcode
+        passkey = os.getenv('MPESA_PASSKEY')
+        tx_type = os.getenv('MPESA_TRANSACTION_TYPE') or 'CustomerPayBillOnline'
+        callback_url = os.getenv('MPESA_CALLBACK_URL') or f"{request.url_root.rstrip('/')}/payments/mpesa/callback"
+
+        auth_resp = requests.get(
+            f"{base_url}/oauth/v1/generate?grant_type=client_credentials",
+            auth=(consumer_key, consumer_secret),
+            timeout=15
+        )
+        if auth_resp.status_code != 200:
+            logger.error(f"Daraja OAuth error: {auth_resp.text}")
+            return jsonify({'error': 'Could not authenticate with Safaricom M-Pesa. Please try again.'}), 502
+
+        access_token = auth_resp.json().get('access_token')
+        timestamp = datetime.now(timezone(timedelta(hours=3))).strftime('%Y%m%d%H%M%S')
+        password_raw = f"{shortcode}{passkey}{timestamp}".encode('utf-8')
+        password_b64 = base64.b64encode(password_raw).decode('utf-8')
+        reference = f"CFX-{uuid.uuid4().hex[:8].upper()}"
+
+        payload = {
+            'BusinessShortCode': shortcode,
+            'Password': password_b64,
+            'Timestamp': timestamp,
+            'TransactionType': tx_type,
+            'Amount': amount,
+            'PartyA': phone,
+            'PartyB': party_b,
+            'PhoneNumber': phone,
+            'CallBackURL': callback_url,
+            'AccountReference': os.getenv('MPESA_ACCOUNT_NAME', 'ChainForensix')[:12],
+            'TransactionDesc': purpose[:13]
+        }
+
+        stk_resp = requests.post(
+            f"{base_url}/mpesa/stkpush/v1/processrequest",
+            json=payload,
+            headers={'Authorization': f"Bearer {access_token}", 'Content-Type': 'application/json'},
+            timeout=20
+        )
+        stk_data = stk_resp.json()
+
+        if stk_resp.status_code != 200 or stk_data.get('ResponseCode') != '0':
+            err_msg = stk_data.get('errorMessage') or stk_data.get('ResponseDescription') or 'M-Pesa prompt failed.'
+            logger.error(f"Daraja STK error: {stk_resp.text}")
+            return jsonify({'error': err_msg}), 400
+
+        checkout_request_id = stk_data.get('CheckoutRequestID', '')
+        merchant_request_id = stk_data.get('MerchantRequestID', '')
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        conn = sqlite3.connect('forensic.db')
+        c = conn.cursor()
+        c.execute(
+            'INSERT INTO payment_transactions (reference, checkout_request_id, merchant_request_id, provider, phone, email, donor_name, amount, currency, purpose, status, result_desc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (reference, checkout_request_id, merchant_request_id, 'mpesa_stk', phone, email, donor_name, amount, 'KES', purpose, 'pending', 'STK prompt sent to handset', now_iso, now_iso)
+        )
+        conn.commit()
+        conn.close()
+
+        return jsonify({
+            'message': 'M-Pesa prompt sent to your phone. Enter your M-Pesa PIN to complete.',
+            'checkout_request_id': checkout_request_id,
+            'reference': reference,
+            'amount': amount
+        }), 200
+    except Exception as e:
+        logger.error(f"M-Pesa STK push exception: {e}")
+        return jsonify({'error': 'M-Pesa request timed out or failed. Please try again.'}), 500
+
+@app.route('/payments/mpesa/callback', methods=['POST'])
+def mpesa_callback():
+    payload = request.get_json(silent=True) or {}
+    stk_callback = payload.get('Body', {}).get('stkCallback', {})
+    checkout_request_id = stk_callback.get('CheckoutRequestID')
+    result_code = stk_callback.get('ResultCode')
+    result_desc = stk_callback.get('ResultDesc', '')
+
+    if not checkout_request_id:
+        return jsonify({'ResultCode': 0, 'ResultDesc': 'Accepted'}), 200
+
+    receipt_number = ''
+    if result_code == 0:
+        items = stk_callback.get('CallbackMetadata', {}).get('Item', [])
+        for item in items:
+            if item.get('Name') == 'MpesaReceiptNumber':
+                receipt_number = str(item.get('Value', ''))
+
+    new_status = 'completed' if result_code == 0 else 'failed'
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    try:
+        conn = sqlite3.connect('forensic.db')
+        c = conn.cursor()
+        c.execute(
+            'UPDATE payment_transactions SET status = ?, receipt_number = ?, result_desc = ?, updated_at = ? WHERE checkout_request_id = ?',
+            (new_status, receipt_number, result_desc, now_iso, checkout_request_id)
+        )
+        c.execute(
+            'SELECT donor_name, email, phone, amount, purpose, reference FROM payment_transactions WHERE checkout_request_id = ?',
+            (checkout_request_id,)
+        )
+        row = c.fetchone()
+        conn.commit()
+        conn.close()
+
+        if row and new_status == 'completed':
+            send_owner_email(
+                f"M-Pesa Payment Received: KES {row[3]} ({row[4]})",
+                f"<h3>M-Pesa Payment Confirmed</h3><p><strong>Receipt:</strong> {receipt_number}</p><p><strong>Amount:</strong> KES {row[3]}</p><p><strong>Phone:</strong> {row[2]}</p><p><strong>Name:</strong> {row[0]}</p><p><strong>Email:</strong> {row[1]}</p><p><strong>Purpose:</strong> {row[4]}</p><p><strong>Reference:</strong> {row[5]}</p>"
+            )
+    except Exception as e:
+        logger.error(f"M-Pesa callback processing error: {e}")
+
+    return jsonify({'ResultCode': 0, 'ResultDesc': 'Accepted'}), 200
+
+@app.route('/payments/mpesa/status/<checkout_request_id>', methods=['GET'])
+def mpesa_payment_status(checkout_request_id):
+    conn = sqlite3.connect('forensic.db')
+    c = conn.cursor()
+    c.execute(
+        'SELECT status, receipt_number, result_desc, amount, reference FROM payment_transactions WHERE checkout_request_id = ?',
+        (checkout_request_id,)
+    )
+    row = c.fetchone()
+    conn.close()
+    if not row:
+        return jsonify({'error': 'Transaction not found'}), 404
+    return jsonify({
+        'status': row[0],
+        'receipt_number': row[1] or '',
+        'result_desc': row[2] or '',
+        'amount': row[3],
+        'reference': row[4]
+    }), 200
+
+@app.route('/payments/paystack/initialize', methods=['POST'])
+@limiter.limit("10 per minute")
+def paystack_initialize():
+    data = request.get_json() or {}
+    email = (data.get('email') or '').strip()
+    donor_name = (data.get('name') or 'Supporter').strip()[:80]
+    purpose = (data.get('purpose') or 'Mainnet Migration Support').strip()[:80]
+    currency = (data.get('currency') or 'KES').upper()
+    if currency not in ('KES', 'USD'):
+        currency = 'KES'
+
+    if not email or not re.match(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$', email):
+        return jsonify({'error': 'Please enter a valid email address for your payment receipt.'}), 400
+
+    try:
+        amount = int(round(float(data.get('amount', 0))))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Enter a valid amount.'}), 400
+
+    min_amt = 100 if currency == 'KES' else 2
+    if amount < min_amt:
+        return jsonify({'error': f'Minimum amount is {currency} {min_amt}.'}), 400
+
+    paystack_secret = os.getenv('PAYSTACK_SECRET_KEY')
+    if not paystack_secret:
+        hosted_url = os.getenv('PAYSTACK_PAYMENT_URL') or os.getenv('CARD_DONATE_URL') or os.getenv('MCHANGA_URL') or ''
+        if hosted_url:
+            return jsonify({'authorization_url': hosted_url, 'mode': 'hosted_redirect'}), 200
+        return jsonify({'error': 'Online card/Paystack checkout is not configured yet on the server.'}), 503
+
+    try:
+        reference = f"CFX-PS-{uuid.uuid4().hex[:10].upper()}"
+        frontend_url = os.getenv('FRONTEND_URL', 'https://chainforensix.com').rstrip('/')
+        resp = requests.post(
+            'https://api.paystack.co/transaction/initialize',
+            headers={
+                'Authorization': f"Bearer {paystack_secret}",
+                'Content-Type': 'application/json'
+            },
+            json={
+                'email': email,
+                'amount': amount * 100,
+                'currency': currency,
+                'reference': reference,
+                'callback_url': f"{frontend_url}/pricing?payment=success&ref={reference}",
+                'channels': ['mobile_money', 'card'],
+                'metadata': {
+                    'donor_name': donor_name,
+                    'purpose': purpose
+                }
+            },
+            timeout=15
+        )
+        res_data = resp.json()
+        if resp.status_code != 200 or not res_data.get('status'):
+            return jsonify({'error': res_data.get('message') or 'Failed to initialize payment checkout.'}), 400
+
+        auth_url = res_data['data']['authorization_url']
+        now_iso = datetime.now(timezone.utc).isoformat()
+        conn = sqlite3.connect('forensic.db')
+        c = conn.cursor()
+        c.execute(
+            'INSERT INTO payment_transactions (reference, provider, email, donor_name, amount, currency, purpose, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (reference, 'paystack', email, donor_name, amount, currency, purpose, 'pending', now_iso, now_iso)
+        )
+        conn.commit()
+        conn.close()
+
+        return jsonify({'authorization_url': auth_url, 'reference': reference, 'mode': 'paystack_api'}), 200
+    except Exception as e:
+        logger.error(f"Paystack initialize error: {e}")
+        return jsonify({'error': 'Could not connect to payment gateway. Please try again.'}), 500
 
 # Initialize database and default admin user on startup (runs in production via gunicorn too)
 try:
