@@ -2,6 +2,15 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 
+const useCasesSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://chainforensix.com/' },
+        { '@type': 'ListItem', position: 2, name: 'Use Cases', item: 'https://chainforensix.com/use-cases' }
+    ]
+};
+
 const UseCasesPage = () => {
     return (
         <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] font-sans transition-colors duration-300">
@@ -10,6 +19,7 @@ const UseCasesPage = () => {
                 description="Explore how ChainForensix helps victims of online abuse, legal counsel, NGOs, and OSINT investigators preserve verifiable social media evidence."
                 keywords="Forensics Use Cases, Legal Evidence, Digital Harassment, OSINT Investigation, Defamation Lawsuit Support, Election Monitoring Kenya"
                 canonical="https://chainforensix.com/use-cases"
+                schema={useCasesSchema}
             />
 
             <header className="bg-[var(--bg-secondary)] py-12 sm:py-16 px-4 sm:px-6 border-b border-[var(--border-color)]">

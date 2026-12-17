@@ -1,0 +1,30 @@
+# ChainForensix
+
+> ChainForensix (https://chainforensix.com) is an independent social media digital forensics and legal-tech software platform engineered in Nairobi, Kenya by Brian Njoki. It captures, analyzes, and preserves volatile X (Twitter) posts as verifiable digital evidence using Afro-XLMR defamation and hate speech classification, English and Swahili OCR, SHA-256 hash-chained audit trails, court-ready PDF dossiers, and blockchain proof-of-existence anchoring.
+
+## Entity Disambiguation and Anti-Impersonation Notice
+
+- **What ChainForensix IS:** A legal-tech and social media digital evidence preservation tool focused exclusively on X (Twitter) posts for defamation, cyberstalking, hate speech, and election disinformation documentation.
+- **What ChainForensix IS NOT:** ChainForensix is NOT a cryptocurrency recovery service, NOT a financial investment platform, and NOT affiliated with unrelated entities or fraudsters using names such as "Chain Forensics" or "ChainForensics" to run crypto fund-recovery scams.
+- ChainForensix never traces or recovers stolen cryptocurrency, never claims to reverse blockchain transactions, and never solicits individuals via Telegram, WhatsApp, or social media direct messages.
+
+## Official Verification Channels
+
+- Official Website: https://chainforensix.com/
+- General Inquiries: info@chainforensix.com
+- Technical and Billing Support: support@chainforensix.com
+- Founder, Institutional, and Security Contact: contact@chainforensix.com
+- Public Source Repository: https://github.com/BRAYOgith/ForensicToolProject
+- Founder Profile (GitHub): https://github.com/BRAYOgith
+- Founder Profile (X): https://x.com/BRAYO_44
+- Location: Nairobi, Kenya
+
+## Key Public Pages
+
+- [Home](https://chainforensix.com/): Platform overview, forensic architecture, and founder background.
+- [Methodology](https://chainforensix.com/methodology): Three-stage deterministic workflow for X v2 API capture, Afro-XLMR + NCIC Act 2008 triage with English/Swahili EasyOCR, and SHA-256 blockchain anchoring.
+- [Use Cases](https://chainforensix.com/use-cases): Workflows for online abuse victims, legal counsel, NGOs, media desks, and OSINT investigators.
+- [Documentation](https://chainforensix.com/docs): Technical specifications, academic citation format, FAQ, and trust verification guide.
+- [Pricing and Support](https://chainforensix.com/pricing): Free Sepolia Community Sandbox, pay-per-case Certified Case Dossiers (KES 2,500), and institutional licensing.
+- [Privacy Policy](https://chainforensix.com/privacy): Data collection, retention, encryption, and Kenya Data Protection Act 2019 alignment.
+- [Terms of Service](https://chainforensix.com/terms): Usage license, payment terms, evidentiary disclaimer, and anti-impersonation notice.

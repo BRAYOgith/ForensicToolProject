@@ -6,16 +6,76 @@ Disallow: /report
 Disallow: /activate
 Disallow: /reset-password
 
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
+
 User-agent: GPTBot
 Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
 
-User-agent: GeminiBot
+User-agent: PerplexityBot
 Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
 
 User-agent: CCBot
 Allow: /
+Disallow: /admin
+Disallow: /analyze
+Disallow: /retrieve
+Disallow: /report
+Disallow: /activate
+Disallow: /reset-password
 
 Sitemap: https://chainforensix.com/sitemap.xml

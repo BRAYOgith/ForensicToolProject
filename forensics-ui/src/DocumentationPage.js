@@ -2,13 +2,80 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 
+const docsSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+        {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://chainforensix.com/' },
+                { '@type': 'ListItem', position: 2, name: 'Documentation', item: 'https://chainforensix.com/docs' }
+            ]
+        },
+        {
+            '@type': 'FAQPage',
+            mainEntity: [
+                {
+                    '@type': 'Question',
+                    name: 'Is ChainForensix a cryptocurrency recovery service?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'No. ChainForensix (chainforensix.com) is an independent social media digital forensics platform built in Nairobi, Kenya for preserving X (Twitter) posts as verifiable legal evidence. It does not trace or recover stolen cryptocurrency, cannot reverse blockchain transactions, and never contacts users on Telegram or WhatsApp offering fund recovery.'
+                    }
+                },
+                {
+                    '@type': 'Question',
+                    name: 'How do I verify official ChainForensix domains and emails?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'ChainForensix operates exclusively at https://chainforensix.com with official email addresses info@chainforensix.com, support@chainforensix.com, and contact@chainforensix.com. Its public source repository is maintained at https://github.com/BRAYOgith/ForensicToolProject.'
+                    }
+                },
+                {
+                    '@type': 'Question',
+                    name: 'How do I preserve an X post as evidence?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Sign in, open the Analysis workspace, and paste the full X post URL or numeric Post ID. ChainForensix extracts metadata and media text, runs Afro-XLMR classification, and anchors the cryptographic hash on-chain.'
+                    }
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Why does the free tier use Ethereum Sepolia testnet?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Running the open Community Sandbox on Sepolia lets victims, students, and investigators test the full forensic pipeline for free without gas costs. Clients requiring permanent mainnet anchoring for legal filing can request a Client-Funded Mainnet Dossier on the Pricing and Support page.'
+                    }
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Is the AI model a replacement for legal review?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'No. The AI model provides rapid triage and marker extraction for defamation and hate speech. The core evidentiary value lies in the preserved raw post payload, OCR transcript, tamper-evident audit log, and cryptographic hash anchored on-chain for independent verification.'
+                    }
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Can institutions license or acquire ChainForensix?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Yes. Law firms, civil society organizations, media houses, and technology buyers can request a dedicated institutional license, custom mainnet deployment, or full platform acquisition through the Institutional Licensing form or by emailing contact@chainforensix.com.'
+                    }
+                }
+            ]
+        }
+    ]
+};
+
 const DocumentationPage = () => {
     return (
         <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] font-sans transition-colors duration-300">
             <SEO
                 title="Documentation & Technical Specs"
-                description="Technical documentation for digital investigators, legal professionals, and institutional partners using ChainForensix for X post preservation."
+                description="Technical documentation, official trust verification, and FAQs for digital investigators, legal professionals, and institutional partners using ChainForensix for X post preservation."
                 canonical="https://chainforensix.com/docs"
+                schema={docsSchema}
             />
 
             <header className="bg-[var(--bg-secondary)] py-12 sm:py-16 px-4 sm:px-6 border-b border-[var(--border-color)]">
@@ -85,6 +152,20 @@ const DocumentationPage = () => {
                         Frequently Asked Questions
                     </h2>
                     <div className="space-y-6">
+                        <div className="card-base group hover:border-accent transition-colors border-l-4 border-l-accent">
+                            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">Is ChainForensix a cryptocurrency recovery service?</h3>
+                            <p className="text-[var(--text-secondary)] leading-relaxed">
+                                <strong>No.</strong> ChainForensix (<strong>https://chainforensix.com</strong>) is exclusively a social media digital forensics software platform built in Nairobi, Kenya for preserving X (Twitter) posts as verifiable legal evidence in defamation, harassment, and hate speech cases. ChainForensix does <strong>not</strong> trace or recover stolen cryptocurrency, cannot reverse blockchain transactions, and never reaches out to individuals on Telegram, WhatsApp, or social media offering fund recovery. Be cautious of unrelated fraudsters using names like "Chain Forensics" to run crypto recovery scams.
+                            </p>
+                        </div>
+
+                        <div className="card-base group hover:border-accent transition-colors">
+                            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">How do I verify official ChainForensix domains and emails?</h3>
+                            <p className="text-[var(--text-secondary)] leading-relaxed">
+                                Our only official website is <strong>https://chainforensix.com</strong>, and official emails come strictly from <a href="mailto:info@chainforensix.com" className="text-accent font-semibold hover:underline">info@chainforensix.com</a>, <a href="mailto:support@chainforensix.com" className="text-accent font-semibold hover:underline">support@chainforensix.com</a>, and <a href="mailto:contact@chainforensix.com" className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>. Our public source code is maintained by founder Brian Njoki at <a href="https://github.com/BRAYOgith/ForensicToolProject" target="_blank" rel="noopener noreferrer" className="text-accent font-semibold hover:underline">github.com/BRAYOgith/ForensicToolProject</a>.
+                            </p>
+                        </div>
+
                         <div className="card-base group hover:border-accent transition-colors">
                             <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">How do I preserve an X post as evidence?</h3>
                             <p className="text-[var(--text-secondary)] leading-relaxed">

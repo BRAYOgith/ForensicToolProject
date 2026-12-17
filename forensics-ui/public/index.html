@@ -10,12 +10,14 @@
 
   <title>ChainForensix | Forensic X Post Evidence &amp; AI Defamation Audit</title>
   <meta name="description"
-    content="ChainForensix preserves X (Twitter) posts as verifiable digital evidence using Afro-XLMR defamation and hate speech detection, English and Swahili OCR, court-ready PDF dossiers, and blockchain anchoring." />
+    content="ChainForensix is an independent social media digital forensics platform for preserving X (Twitter) posts as verifiable legal evidence using Afro-XLMR defamation and hate speech detection, English and Swahili OCR, court-ready PDF dossiers, and blockchain proof-of-existence." />
   <meta name="keywords"
     content="Forensic X post tool, ChainForensix, X Forensics, Twitter Evidence Preservation, Kenya Defamation Evidence, NCIC Hate Speech Detection, Swahili OCR, Blockchain Evidence Anchoring, OSINT tool, Digital Forensics Kenya, Brian Njoki" />
   <meta name="author" content="Brian Njoki" />
+  <link rel="canonical" href="https://chainforensix.com/" />
 
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ChainForensix" />
   <meta property="og:url" content="https://chainforensix.com/" />
   <meta property="og:title" content="ChainForensix | Forensic X Post Evidence &amp; AI Defamation Audit" />
   <meta property="og:description"
@@ -23,6 +25,7 @@
   <meta property="og:image" content="https://chainforensix.com/logo512.png" />
 
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:creator" content="@BRAYO_44" />
   <meta name="twitter:title" content="ChainForensix | Forensic X Post Evidence &amp; AI Defamation Audit" />
   <meta name="twitter:description"
     content="Capture, analyze, and preserve X posts as verifiable digital evidence with AI, Swahili/English OCR, and blockchain proof." />
@@ -33,29 +36,157 @@
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "ChainForensix",
-      "operatingSystem": "Web",
-      "applicationCategory": "SecurityApplication",
-      "description": "ChainForensix captures and preserves X (Twitter) posts with Afro-XLMR defamation and NCIC hate speech classification, English and Swahili OCR, tamper-evident audit trails, court-ready PDF reports, and cryptographic blockchain anchoring.",
-      "author": {
-        "@type": "Person",
-        "name": "Brian Njoki"
-      },
-      "url": "https://chainforensix.com/",
-      "featureList": [
-        "Forensic X Post Metadata & Media Capture",
-        "Afro-XLMR Defamation & NCIC Hate Speech Classification",
-        "English & Swahili Image OCR Analysis",
-        "Cryptographic Blockchain Evidence Anchoring",
-        "Court-Ready PDF Forensic Dossiers",
-        "Tamper-Evident SHA-256 Audit Logging"
-      ],
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://chainforensix.com/#organization",
+          "name": "ChainForensix",
+          "url": "https://chainforensix.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://chainforensix.com/logo512.png"
+          },
+          "email": "info@chainforensix.com",
+          "description": "Independent social media digital forensics and legal-tech software built in Nairobi, Kenya for preserving X (Twitter) posts as verifiable digital evidence.",
+          "disambiguatingDescription": "ChainForensix (chainforensix.com) is a social media evidence preservation tool for X (Twitter) defamation, harassment, and hate speech cases. It is not a cryptocurrency recovery service, does not trace or recover stolen crypto assets, and has no affiliation with unrelated entities using the name Chain Forensics.",
+          "founder": {
+            "@id": "https://chainforensix.com/#founder"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Nairobi",
+            "addressCountry": "KE"
+          },
+          "contactPoint": [
+            {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "email": "support@chainforensix.com",
+              "availableLanguage": ["English", "Swahili"]
+            },
+            {
+              "@type": "ContactPoint",
+              "contactType": "general inquiries",
+              "email": "info@chainforensix.com",
+              "availableLanguage": ["English", "Swahili"]
+            },
+            {
+              "@type": "ContactPoint",
+              "contactType": "founder and institutional inquiries",
+              "email": "contact@chainforensix.com",
+              "availableLanguage": ["English", "Swahili"]
+            }
+          ],
+          "sameAs": [
+            "https://github.com/BRAYOgith/ForensicToolProject",
+            "https://github.com/BRAYOgith",
+            "https://x.com/BRAYO_44"
+          ]
+        },
+        {
+          "@type": "Person",
+          "@id": "https://chainforensix.com/#founder",
+          "name": "Brian Njoki",
+          "jobTitle": "Founder and Lead Forensic Architect",
+          "email": "contact@chainforensix.com",
+          "worksFor": {
+            "@id": "https://chainforensix.com/#organization"
+          },
+          "sameAs": [
+            "https://github.com/BRAYOgith",
+            "https://x.com/BRAYO_44"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://chainforensix.com/#website",
+          "url": "https://chainforensix.com/",
+          "name": "ChainForensix",
+          "publisher": {
+            "@id": "https://chainforensix.com/#organization"
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://chainforensix.com/#software",
+          "name": "ChainForensix",
+          "operatingSystem": "Web",
+          "applicationCategory": "SecurityApplication",
+          "applicationSubCategory": "Social Media Digital Forensics",
+          "description": "ChainForensix captures and preserves X (Twitter) posts with Afro-XLMR defamation and NCIC hate speech classification, English and Swahili OCR, tamper-evident audit trails, court-ready PDF dossiers, and cryptographic blockchain proof-of-existence.",
+          "disambiguatingDescription": "Social media evidence preservation software for X (Twitter) posts; not a cryptocurrency trading or fund-recovery service.",
+          "author": {
+            "@id": "https://chainforensix.com/#founder"
+          },
+          "publisher": {
+            "@id": "https://chainforensix.com/#organization"
+          },
+          "url": "https://chainforensix.com/",
+          "codeRepository": "https://github.com/BRAYOgith/ForensicToolProject",
+          "featureList": [
+            "Forensic X Post Metadata and Media Capture",
+            "Afro-XLMR Defamation and NCIC Hate Speech Classification",
+            "English and Swahili Image OCR Analysis",
+            "Cryptographic Blockchain Evidence Anchoring",
+            "Court-Ready PDF Forensic Dossiers",
+            "Tamper-Evident SHA-256 Audit Logging"
+          ],
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Community Sandbox",
+              "price": "0",
+              "priceCurrency": "USD",
+              "url": "https://chainforensix.com/pricing"
+            },
+            {
+              "@type": "Offer",
+              "name": "Certified Case Dossier",
+              "price": "2500",
+              "priceCurrency": "KES",
+              "url": "https://chainforensix.com/pricing"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://chainforensix.com/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is ChainForensix a cryptocurrency recovery service?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. ChainForensix (chainforensix.com) is an independent social media digital forensics platform built in Nairobi, Kenya to preserve X (Twitter) posts as verifiable legal evidence for defamation, cyberstalking, and hate speech cases. ChainForensix does not trace or recover stolen cryptocurrency, does not reverse blockchain transactions, and never contacts individuals on Telegram or WhatsApp offering fund recovery. Unrelated fraudsters sometimes use similar names like Chain Forensics to run crypto recovery scams."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How can I verify official ChainForensix communications?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "ChainForensix operates exclusively at https://chainforensix.com with official email addresses info@chainforensix.com, support@chainforensix.com, and contact@chainforensix.com. Its public source repository is maintained by founder Brian Njoki at https://github.com/BRAYOgith/ForensicToolProject."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What does ChainForensix do?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "ChainForensix captures X (Twitter) post payloads and metadata before deletion, extracts text from attached images in English and Swahili using EasyOCR, classifies Safe, Defamatory, and Hate Speech risk with a fine-tuned Afro-XLMR model aligned with Kenya's NCIC Act 2008 lexicon, writes SHA-256 hash-chained audit logs, anchors cryptographic hashes on-chain, and exports structured PDF dossiers."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Why does the free tier use the Ethereum Sepolia testnet?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Running the free Community Sandbox on Ethereum Sepolia allows victims, researchers, students, and investigators to test the full forensic preservation workflow at zero cost. Production mainnet anchoring for active litigation is available on demand through the Pricing and Support page."
+              }
+            }
+          ]
+        }
+      ]
     }
   </script>
 
@@ -73,22 +204,28 @@
   <div id="root">
     <div id="static-knowledge-surface"
       style="font-family: sans-serif; padding: 40px; max-width: 900px; margin: 0 auto; line-height: 1.6; color: #1a1a1a; background: #fff;">
-      <header style="margin-bottom: 50px; border-bottom: 4px solid #0A192F; padding-bottom: 20px;">
-        <h1 style="color: #0A192F; font-size: 2.6rem; margin-bottom: 10px; font-weight: 800;">ChainForensix:
+      <header style="margin-bottom: 40px; border-bottom: 4px solid #0A192F; padding-bottom: 20px;">
+        <h1 style="color: #0A192F; font-size: 2.4rem; margin-bottom: 10px; font-weight: 800;">ChainForensix:
           Forensic X (Twitter) Evidence Preservation &amp; AI Defamation Audit</h1>
-        <p style="font-size: 1.3rem; color: #444; font-weight: 500;">Capture X posts before deletion with Afro-XLMR hate speech and defamation classification, English and Swahili OCR, court-ready PDF dossiers, and blockchain anchoring.</p>
+        <p style="font-size: 1.2rem; color: #444; font-weight: 500;">Independent social media digital forensics software engineered in Nairobi, Kenya by Brian Njoki. Capture X posts before deletion with Afro-XLMR hate speech and defamation classification, English and Swahili OCR, court-ready PDF dossiers, and blockchain proof-of-existence.</p>
         <nav style="margin-top: 20px;">
-          <a href="/login" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 25px;">Start Free Analysis</a>
-          <a href="/pricing" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 25px;">Pricing &amp; Support</a>
-          <a href="/methodology" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 25px;">Methodology</a>
-          <a href="/use-cases" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 25px;">Use Cases</a>
+          <a href="/login" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 20px;">Start Free Analysis</a>
+          <a href="/pricing" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 20px;">Pricing &amp; Support</a>
+          <a href="/methodology" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 20px;">Methodology</a>
+          <a href="/use-cases" style="color: #2563eb; font-weight: bold; text-decoration: none; margin-right: 20px;">Use Cases</a>
           <a href="/docs" style="color: #2563eb; font-weight: bold; text-decoration: none;">Documentation</a>
         </nav>
       </header>
 
       <main>
-        <section style="margin-bottom: 40px;">
-          <h2 style="color: #0A192F; font-size: 1.8rem; border-left: 6px solid #2563eb; padding-left: 15px; margin-bottom: 20px;">
+        <section style="margin-bottom: 36px; padding: 18px; background: #f1f5f9; border-left: 5px solid #0A192F; border-radius: 6px;">
+          <h2 style="color: #0A192F; font-size: 1.35rem; margin-top: 0; margin-bottom: 10px;">Official Identity &amp; Anti-Impersonation Notice</h2>
+          <p style="margin: 0 0 8px 0;">ChainForensix (<strong>https://chainforensix.com</strong>) is exclusively a social media evidence preservation tool for X (Twitter) defamation, harassment, and hate speech documentation. <strong>ChainForensix is NOT a cryptocurrency recovery service</strong>, does not trace or recover stolen crypto funds, and never contacts individuals on Telegram, WhatsApp, or social media offering fund recovery. Be cautious of unrelated "Chain Forensics" crypto recovery scams impersonating blockchain investigators.</p>
+          <p style="margin: 0;">Official contacts: <a href="mailto:info@chainforensix.com">info@chainforensix.com</a> | <a href="mailto:support@chainforensix.com">support@chainforensix.com</a> | <a href="mailto:contact@chainforensix.com">contact@chainforensix.com</a> | Source: <a href="https://github.com/BRAYOgith/ForensicToolProject">GitHub</a></p>
+        </section>
+
+        <section style="margin-bottom: 36px;">
+          <h2 style="color: #0A192F; font-size: 1.7rem; border-left: 6px solid #2563eb; padding-left: 15px; margin-bottom: 20px;">
             Core Capabilities</h2>
           <ul style="list-style-type: none; padding: 0;">
             <li style="margin-bottom: 16px; padding: 15px; background: #f9f9f9; border-radius: 8px;">
@@ -98,17 +235,18 @@
               <strong>Afro-XLMR &amp; Swahili/English OCR:</strong> Fine-tuned on 48,000 Kenyan tweets with NCIC Act 2008 lexicon alignment and EasyOCR extraction for text embedded inside images and memes.
             </li>
             <li style="margin-bottom: 16px; padding: 15px; background: #f9f9f9; border-radius: 8px;">
-              <strong>Cryptographic Blockchain Anchoring:</strong> Free Community Sandbox anchors hashes on Ethereum Sepolia testnet, with Client-Funded Mainnet anchoring and court-ready PDF dossiers available on demand.
+              <strong>Cryptographic Proof-of-Existence:</strong> Free Community Sandbox anchors SHA-256 hashes on Ethereum Sepolia testnet, with Client-Funded Mainnet anchoring and court-ready PDF dossiers available on demand.
             </li>
           </ul>
         </section>
       </main>
 
-      <footer style="margin-top: 60px; padding-top: 30px; border-top: 1px solid #eee; font-size: 0.9rem; color: #777;">
-        <p>&copy; 2026 ChainForensix. Created by Brian Njoki. All rights reserved.</p>
+      <footer style="margin-top: 50px; padding-top: 24px; border-top: 1px solid #eee; font-size: 0.9rem; color: #555;">
+        <p>&copy; 2026 ChainForensix by Brian Njoki (Nairobi, Kenya). All rights reserved.</p>
         <nav>
-          <a href="/privacy" style="color: #666; text-decoration: none; margin-right: 15px;">Privacy Policy</a>
-          <a href="/terms" style="color: #666; text-decoration: none;">Terms of Service</a>
+          <a href="/privacy" style="color: #444; text-decoration: none; margin-right: 15px;">Privacy Policy</a>
+          <a href="/terms" style="color: #444; text-decoration: none; margin-right: 15px;">Terms of Service</a>
+          <a href="/llms.txt" style="color: #444; text-decoration: none;">LLMs Info</a>
         </nav>
       </footer>
     </div>

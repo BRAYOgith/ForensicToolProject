@@ -2,6 +2,15 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 
+const methodologySchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://chainforensix.com/' },
+        { '@type': 'ListItem', position: 2, name: 'Methodology', item: 'https://chainforensix.com/methodology' }
+    ]
+};
+
 const MethodologyPage = () => {
     return (
         <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] font-sans transition-colors duration-300">
@@ -9,6 +18,7 @@ const MethodologyPage = () => {
                 title="Forensic Methodology"
                 description="A deterministic, three-stage process to Capture, Analyze, and Preserve digital evidence from X posts with verifiable chain of custody."
                 canonical="https://chainforensix.com/methodology"
+                schema={methodologySchema}
             />
             <header className="bg-[var(--bg-secondary)] py-12 sm:py-16 px-4 sm:px-6 border-b border-[var(--border-color)]">
                 <div className="max-w-4xl mx-auto text-center">

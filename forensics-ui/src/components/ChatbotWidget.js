@@ -171,7 +171,7 @@ function ChatbotWidget() {
         } catch (err) {
             setMessages(prev => [...prev, {
                 role: 'bot',
-                text: "I'm having trouble connecting to the server right now. Please try again in a moment, or email us at briannjoki619@gmail.com for direct support.",
+                text: "I'm having trouble connecting to the server right now. Please try again in a moment, or email us at support@chainforensix.com for direct support.",
                 time: new Date(),
                 type: 'error'
             }]);
@@ -244,7 +244,7 @@ function ChatbotWidget() {
             }
         } catch {
             setMessages(prev => [...prev, {
-                role: 'bot', text: 'Failed to escalate. Please email briannjoki619@gmail.com directly.', time: new Date(), type: 'error'
+                role: 'bot', text: 'Failed to escalate. Please email support@chainforensix.com directly.', time: new Date(), type: 'error'
             }]);
         } finally {
             setIsTyping(false);

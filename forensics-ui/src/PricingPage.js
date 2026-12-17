@@ -316,7 +316,7 @@ const PricingPage = () => {
         } catch (err) {
             setSubmitStatus({
                 type: 'error',
-                text: 'Server is waking up or unreachable. Please try again in 30 seconds or email briannjoki619@gmail.com directly.'
+                text: 'Server is waking up or unreachable. Please try again in 30 seconds or email support@chainforensix.com directly.'
             });
         } finally {
             setSubmitting(false);
@@ -345,6 +345,9 @@ const PricingPage = () => {
                     </h1>
                     <p className="text-base sm:text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
                         Start free in our Sepolia Community Sandbox, pay via M-Pesa or card for permanent Mainnet anchoring and certified dossiers, or partner with us through licensing and sponsorship.
+                    </p>
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-4 max-w-2xl mx-auto bg-white border border-[var(--border-color)] rounded-lg px-4 py-2.5">
+                        <strong>Official Payment Verification:</strong> ChainForensix processes payments exclusively on <strong>https://chainforensix.com</strong> via Safaricom M-Pesa or Paystack, or via formal invoice from <strong>contact@chainforensix.com</strong>. We are a social media evidence preservation tool and never charge fees to trace or recover stolen cryptocurrency.
                     </p>
                 </div>
             </header>
@@ -709,7 +712,7 @@ const PricingPage = () => {
                                 </div>
                             )}
 
-                            {(hasManualMpesa || hasHostedRedirect || paymentConfig.crypto_wallet) && (
+                            {(hasManualMpesa || hasHostedRedirect) && (
                                 <div className="mt-5 pt-5 border-t border-[var(--border-color)] space-y-3">
                                     <span className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                                         Direct Payment Channels
@@ -778,15 +781,6 @@ const PricingPage = () => {
                                             )}
                                         </div>
                                     )}
-
-                                    {paymentConfig.crypto_wallet && (
-                                        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-                                            <span className="break-all font-mono">EVM Wallet (Base/Polygon/ETH): {paymentConfig.crypto_wallet}</span>
-                                            <button type="button" onClick={() => handleCopy('wallet', paymentConfig.crypto_wallet)} className="text-accent font-bold shrink-0 text-left cursor-pointer">
-                                                {copiedLabel === 'wallet' ? 'Copied' : 'Copy Address'}
-                                            </button>
-                                        </div>
-                                    )}
                                 </div>
                             )}
                         </div>
@@ -798,7 +792,7 @@ const PricingPage = () => {
                         <span className="text-accent font-bold tracking-widest uppercase text-xs mb-2 block">Direct Founder Desk</span>
                         <h2 className="text-2xl sm:text-3xl font-heading font-bold mb-3">Request a Dossier, License, or Custom Invoice</h2>
                         <p className="text-[var(--text-secondary)] text-sm">
-                            Need a formal institutional invoice, Done-For-You case capture, or platform acquisition discussion? Submit your details below for a direct response from Brian Njoki.
+                            Need a formal institutional invoice, Done-For-You case capture, or platform acquisition discussion? Submit your details below or email <a href="mailto:contact@chainforensix.com" className="text-accent font-semibold hover:underline">contact@chainforensix.com</a> for a direct response from Brian Njoki.
                         </p>
                     </div>
 

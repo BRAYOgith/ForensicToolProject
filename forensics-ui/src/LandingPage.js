@@ -192,19 +192,17 @@ const LandingPage = () => {
                                         <button
                                             key={i}
                                             type="button"
-                                            className="w-full text-left cursor-pointer block py-1"
+                                            className={`w-full text-left cursor-pointer block p-3 rounded-lg border transition-colors ${activePointSeeker === i ? 'border-accent/40 bg-accent/5' : 'border-transparent hover:border-gray-200'}`}
                                             onClick={() => setActivePointSeeker(i)}
                                             onMouseEnter={() => setActivePointSeeker(i)}
                                         >
                                             <div className="flex gap-3 items-center mb-1">
                                                 <div className={`w-2 h-2 rounded-full shrink-0 transition-all duration-300 ${activePointSeeker === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
-                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointSeeker === i ? 'text-accent' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
+                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointSeeker === i ? 'text-accent' : 'text-[var(--text-primary)]'}`}>{item.title}</span>
                                             </div>
-                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointSeeker === i ? 'max-h-44 opacity-100 mt-1.5' : 'max-h-0 opacity-0'}`}>
-                                                <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
-                                                    {item.desc}
-                                                </p>
-                                            </div>
+                                            <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
+                                                {item.desc}
+                                            </p>
                                         </button>
                                     ))}
                                 </div>
@@ -233,19 +231,17 @@ const LandingPage = () => {
                                         <button
                                             key={i}
                                             type="button"
-                                            className="w-full text-left cursor-pointer block py-1"
+                                            className={`w-full text-left cursor-pointer block p-3 rounded-lg border transition-colors ${activePointInv === i ? 'border-accent/40 bg-accent/5' : 'border-transparent hover:border-gray-200'}`}
                                             onClick={() => setActivePointInv(i)}
                                             onMouseEnter={() => setActivePointInv(i)}
                                         >
                                             <div className="flex gap-3 items-center mb-1">
                                                 <div className={`w-2 h-2 rounded-full shrink-0 transition-all duration-300 ${activePointInv === i ? 'bg-accent scale-125' : 'bg-gray-300'}`}></div>
-                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointInv === i ? 'text-accent' : 'text-[var(--text-secondary)]'}`}>{item.title}</span>
+                                                <span className={`text-xs font-bold uppercase tracking-widest transition-colors duration-300 ${activePointInv === i ? 'text-accent' : 'text-[var(--text-primary)]'}`}>{item.title}</span>
                                             </div>
-                                            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${activePointInv === i ? 'max-h-44 opacity-100 mt-1.5' : 'max-h-0 opacity-0'}`}>
-                                                <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
-                                                    {item.desc}
-                                                </p>
-                                            </div>
+                                            <p className="pl-5 text-sm text-[var(--text-secondary)] leading-relaxed">
+                                                {item.desc}
+                                            </p>
                                         </button>
                                     ))}
                                 </div>
@@ -383,6 +379,32 @@ const LandingPage = () => {
                                     </span>
                                 </div>
                             </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="py-12 sm:py-16 px-4 sm:px-6 bg-slate-50 border-b border-[var(--border-color)]">
+                    <div className="max-w-5xl mx-auto rounded-2xl bg-white border border-[var(--border-color)] p-6 sm:p-8 shadow-sm reveal">
+                        <span className="text-accent font-bold tracking-widest uppercase text-xs mb-2 block">Official Identity &amp; Anti-Impersonation Notice</span>
+                        <h2 className="text-xl sm:text-2xl font-heading font-bold text-[var(--text-primary)] mb-3">
+                            What ChainForensix Is — and What It Is Not
+                        </h2>
+                        <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed mb-4">
+                            <strong>ChainForensix (https://chainforensix.com)</strong> is an independent social media digital forensics platform engineered in Nairobi, Kenya strictly for preserving public X (Twitter) posts as legal evidence in defamation, harassment, and hate speech cases. <strong>ChainForensix is NOT a cryptocurrency recovery service</strong>, does not trace or recover stolen crypto funds, and is completely unrelated to fraudulent actors using names like "Chain Forensics" to target financial scam victims on Telegram or WhatsApp.
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm text-[var(--text-secondary)] pt-2 border-t border-[var(--border-color)]">
+                            <div>
+                                <strong className="text-[var(--text-primary)] block">Official Domain</strong>
+                                <span>https://chainforensix.com</span>
+                            </div>
+                            <div>
+                                <strong className="text-[var(--text-primary)] block">Verified Email Channels</strong>
+                                <span>info@, support@, contact@chainforensix.com</span>
+                            </div>
+                            <div>
+                                <strong className="text-[var(--text-primary)] block">Public Source Repository</strong>
+                                <a href="https://github.com/BRAYOgith/ForensicToolProject" target="_blank" rel="noopener noreferrer" className="text-accent font-semibold hover:underline">github.com/BRAYOgith/ForensicToolProject</a>
+                            </div>
                         </div>
                     </div>
                 </section>
