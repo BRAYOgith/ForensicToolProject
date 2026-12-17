@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
+import ReviewsSection from './components/ReviewsSection';
 import { MAIL_LINKS } from './utils/mailLinks';
 
 const LandingPage = () => {
@@ -431,6 +432,8 @@ const LandingPage = () => {
                         </div>
                     </div>
                 </section>
+
+                <ReviewsSection compact />
 
                 <section className="py-14 sm:py-20 px-4 sm:px-6 bg-accent text-white text-center">
                     <div className="max-w-4xl mx-auto reveal">

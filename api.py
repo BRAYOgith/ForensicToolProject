@@ -1012,6 +1012,17 @@ def init_db():
             jti TEXT PRIMARY KEY,
             revoked_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS user_reviews (
+            id SERIAL PRIMARY KEY,
+            reviewer_name TEXT NOT NULL,
+            reviewer_role TEXT,
+            reviewer_email TEXT,
+            rating INTEGER NOT NULL,
+            comment TEXT NOT NULL,
+            is_verified_user INTEGER DEFAULT 0,
+            is_published INTEGER DEFAULT 1,
+            created_at TEXT NOT NULL
+        );
         ''')
         raw_conn.commit()
         cur.close()
@@ -1165,6 +1176,17 @@ def init_db():
     c.execute('''CREATE TABLE IF NOT EXISTS revoked_tokens (
         jti TEXT PRIMARY KEY,
         revoked_at TEXT NOT NULL
+    )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS user_reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        reviewer_name TEXT NOT NULL,
+        reviewer_role TEXT,
+        reviewer_email TEXT,
+        rating INTEGER NOT NULL,
+        comment TEXT NOT NULL,
+        is_verified_user INTEGER DEFAULT 0,
+        is_published INTEGER DEFAULT 1,
+        created_at TEXT NOT NULL
     )''')
     c.execute('PRAGMA table_info(users)')
     columns = [row[1] for row in c.fetchall()]
@@ -3966,9 +3988,11 @@ def send_owner_email(subject, html_content):
         "content-type": "application/json"
     }
     
+    sender_email = os.getenv('SENDER_EMAIL', 'briannjoki619@gmail.com')
+    owner_email = os.getenv('OWNER_NOTIFY_EMAIL', 'info@chainforensix.com')
     payload = {
-        "sender": {"name": "ChainForensix Assistant", "email": "briannjoki619@gmail.com"},
-        "to": [{"email": "briannjoki619@gmail.com", "name": "Forensic Expert"}],
+        "sender": {"name": "ChainForensix Assistant", "email": sender_email},
+        "to": [{"email": owner_email, "name": "ChainForensix Team"}],
         "subject": subject,
         "htmlContent": html_content
     }
@@ -5180,6 +5204,141 @@ def paystack_initialize():
     except Exception as e:
         logger.error(f"Paystack initialize error: {e}")
         return jsonify({'error': 'Could not connect to payment gateway. Please try again.'}), 500
+
+
+@app.route('/reviews', methods=['GET'])
+def get_public_reviews():
+    conn = sqlite3.connect('forensic.db')
+    c = conn.cursor()
+    c.execute(
+        'SELECT id, reviewer_name, reviewer_role, rating, comment, is_verified_user, created_at '
+        'FROM user_reviews WHERE is_published = 1 ORDER BY id DESC LIMIT 50'
+    )
+    rows = c.fetchall()
+    conn.close()
+
+    reviews = [
+        {
+            'id': r[0],
+            'name': r[1],
+            'role': r[2] or '',
+            'rating': int(r[3]),
+            'comment': r[4],
+            'verified_user': bool(r[5]),
+            'created_at': r[6]
+        }
+        for r in rows
+    ]
+
+    total_count = len(reviews)
+    avg_rating = round(sum(item['rating'] for item in reviews) / total_count, 2) if total_count else 0.0
+    breakdown = {str(star): sum(1 for item in reviews if item['rating'] == star) for star in range(5, 0, -1)}
+
+    return jsonify({
+        'reviews': reviews,
+        'total_count': total_count,
+        'average_rating': avg_rating,
+        'breakdown': breakdown
+    }), 200
+
+
+@app.route('/reviews', methods=['POST'])
+@limiter.limit("5 per hour; 15 per day")
+def create_public_review():
+    data = request.get_json(silent=True) or {}
+
+    if str(data.get('website') or '').strip():
+        return jsonify({'message': 'Review submitted.'}), 201
+
+    name = re.sub(r'[\r\n\t]+', ' ', str(data.get('name') or '')).strip()[:80]
+    role = re.sub(r'[\r\n\t]+', ' ', str(data.get('role') or '')).strip()[:80]
+    email = str(data.get('email') or '').strip()[:120]
+    comment = str(data.get('comment') or '').strip()[:1000]
+
+    try:
+        rating = int(data.get('rating'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Please select a star rating between 1 and 5.'}), 400
+
+    if rating < 1 or rating > 5:
+        return jsonify({'error': 'Rating must be between 1 and 5 stars.'}), 400
+    if len(name) < 2:
+        return jsonify({'error': 'Please enter your name (at least 2 characters).'}), 400
+    if len(comment) < 10:
+        return jsonify({'error': 'Please write a review of at least 10 characters.'}), 400
+    if email and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        return jsonify({'error': 'Please enter a valid email address or leave it blank.'}), 400
+
+    is_verified_user = 0
+    try:
+        token = _extract_request_token()
+        if token:
+            decoded = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
+            if not _is_token_revoked(decoded.get('jti')):
+                is_verified_user = 1
+    except Exception:
+        is_verified_user = 0
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = sqlite3.connect('forensic.db')
+    c = conn.cursor()
+    c.execute(
+        'INSERT INTO user_reviews (reviewer_name, reviewer_role, reviewer_email, rating, comment, is_verified_user, is_published, created_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, 1, ?)',
+        (name, role, email, rating, comment, is_verified_user, now_iso)
+    )
+    review_id = c.lastrowid
+    conn.commit()
+    conn.close()
+
+    esc = lambda v: html_lib.escape(str(v or ''), quote=True)
+    verified_label = 'Verified Signed-In User' if is_verified_user else 'Public Visitor'
+    email_html = f"""
+    <div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 600px; line-height: 1.6;">
+        <h2 style="color: #0A192F; border-bottom: 2px solid #2563eb; padding-bottom: 8px;">New ChainForensix Review Published ({rating}/5)</h2>
+        <p><strong>Review ID:</strong> #{esc(review_id)}</p>
+        <p><strong>Name:</strong> {esc(name)}</p>
+        <p><strong>Role / Organization:</strong> {esc(role or 'Not specified')}</p>
+        <p><strong>Private Email:</strong> {esc(email or 'Not provided')}</p>
+        <p><strong>Status:</strong> {verified_label}</p>
+        <p><strong>Rating:</strong> {rating} out of 5</p>
+        <p><strong>Submitted (UTC):</strong> {esc(now_iso)}</p>
+        <div style="background: #f8fafc; border-left: 4px solid #2563eb; padding: 12px 16px; margin: 16px 0;">
+            {esc(comment)}
+        </div>
+        <p style="font-size: 12px; color: #64748b;">This review is now live on https://chainforensix.com/reviews. To remove spam, call DELETE /admin/reviews/{esc(review_id)} with an admin token.</p>
+    </div>
+    """
+    email_sent = send_owner_email(f"[ChainForensix Review] {rating}/5 from {name}", email_html)
+
+    return jsonify({
+        'message': 'Thank you. Your review has been published and sent to the ChainForensix team.',
+        'email_notified': bool(email_sent),
+        'review': {
+            'id': review_id,
+            'name': name,
+            'role': role,
+            'rating': rating,
+            'comment': comment,
+            'verified_user': bool(is_verified_user),
+            'created_at': now_iso
+        }
+    }), 201
+
+
+@app.route('/admin/reviews/<int:review_id>', methods=['DELETE'])
+@admin_required
+def admin_delete_review(current_user, review_id):
+    conn = sqlite3.connect('forensic.db')
+    c = conn.cursor()
+    c.execute('DELETE FROM user_reviews WHERE id = ?', (review_id,))
+    deleted = c.rowcount
+    conn.commit()
+    conn.close()
+    if not deleted:
+        return jsonify({'error': 'Review not found'}), 404
+    log_audit(current_user, 'admin_delete_review', f'Deleted review_id={review_id}')
+    return jsonify({'message': 'Review deleted', 'id': review_id}), 200
 
 # Initialize database and default admin user on startup (runs in production via gunicorn too)
 try:

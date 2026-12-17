@@ -12,6 +12,7 @@ import MethodologyPage from './MethodologyPage';
 import DocumentationPage from './DocumentationPage';
 import UseCasesPage from './UseCasesPage';
 import PricingPage from './PricingPage';
+import ReviewsPage from './ReviewsPage';
 import PrivacyPage from './PrivacyPage';
 import TermsPage from './TermsPage';
 import Footer from './Footer';
@@ -264,6 +265,7 @@ function MainLayout() {
                 <Link to="/pricing" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Pricing &amp; Support</Link>
                 <Link to="/methodology" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Methodology</Link>
                 <Link to="/use-cases" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Use Cases</Link>
+                <Link to="/reviews" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Reviews</Link>
                 <Link to="/docs" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Docs</Link>
                 <Link
                   to="/login"
@@ -342,6 +344,7 @@ function MainLayout() {
                 <Link to="/pricing" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Pricing &amp; Support</Link>
                 <Link to="/methodology" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Methodology</Link>
                 <Link to="/use-cases" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Use Cases</Link>
+                <Link to="/reviews" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Reviews</Link>
                 <Link to="/docs" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Docs</Link>
                 <Link
                   to="/login"
@@ -386,6 +389,7 @@ function MainLayout() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/reviews" element={<ReviewsPage />} />
           <Route path="/methodology" element={<MethodologyPage />} />
           <Route path="/docs" element={<DocumentationPage />} />
           <Route path="/use-cases" element={<UseCasesPage />} />

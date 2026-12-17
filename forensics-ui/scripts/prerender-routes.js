@@ -133,6 +133,29 @@ const routes = [
     ]
   },
   {
+    route: 'reviews',
+    title: 'User Reviews & Testimonials | ChainForensix',
+    description:
+      'Read verified user reviews of ChainForensix from advocates, investigators, researchers, and individuals preserving X (Twitter) posts as legal evidence, or leave your own review.',
+    canonical: 'https://chainforensix.com/reviews',
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://chainforensix.com/' },
+        { '@type': 'ListItem', position: 2, name: 'User Reviews', item: 'https://chainforensix.com/reviews' }
+      ]
+    },
+    heading: 'ChainForensix User Reviews & Testimonials',
+    lead: 'Public feedback from advocates, investigators, researchers, and individuals preserving X (Twitter) posts as verifiable legal evidence.',
+    sections: [
+      {
+        heading: 'Share Your Experience',
+        body: 'Publish a review directly on https://chainforensix.com/reviews. Submitted reviews are published live on the site and forwarded directly to the ChainForensix team at info@chainforensix.com.'
+      }
+    ]
+  },
+  {
     route: 'docs',
     title: 'Documentation, Section 106B Guide & Technical Specs | ChainForensix',
     description:

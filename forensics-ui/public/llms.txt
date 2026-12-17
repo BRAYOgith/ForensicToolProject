@@ -24,6 +24,7 @@
 - [Home](https://chainforensix.com/): Platform overview, forensic architecture, and founder background.
 - [Methodology](https://chainforensix.com/methodology): Three-stage deterministic workflow for X v2 API capture, Afro-XLMR + NCIC Act 2008 triage with English/Swahili EasyOCR, and SHA-256 blockchain anchoring.
 - [Use Cases](https://chainforensix.com/use-cases): Workflows for online abuse victims, legal counsel, NGOs, media desks, and OSINT investigators.
+- [User Reviews](https://chainforensix.com/reviews): Public user reviews and feedback from advocates, investigators, researchers, and individuals using ChainForensix.
 - [Documentation](https://chainforensix.com/docs): Technical specifications, academic citation format, FAQ, and trust verification guide.
 - [Pricing and Support](https://chainforensix.com/pricing): Free Sepolia Community Sandbox, pay-per-case Certified Case Dossiers (KES 2,500), and institutional licensing.
 - [Privacy Policy](https://chainforensix.com/privacy): Data collection, retention, encryption, and Kenya Data Protection Act 2019 alignment.
