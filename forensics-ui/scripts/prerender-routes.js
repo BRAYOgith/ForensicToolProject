@@ -21,9 +21,9 @@ const escapeHtml = (value) =>
 const routes = [
   {
     route: 'pricing',
-    title: 'Pricing, M-Pesa Support, Mainnet Dossiers & Licensing | ChainForensix',
+    title: 'Certified X Evidence Reports (KES 2,500), Free Sandbox & Licensing | ChainForensix',
     description:
-      'Use the free ChainForensix sandbox on Ethereum Sepolia, pay via Safaricom M-Pesa or Paystack for Certified Case Dossiers (KES 2,500), or request institutional licensing.',
+      'Use the free ChainForensix sandbox on Ethereum Sepolia, pay KES 2,500 via Safaricom M-Pesa or Paystack for a Certified Case Dossier with a pre-filled draft Section 106B(4) certificate appendix, or request law firm and NGO licensing.',
     canonical: 'https://chainforensix.com/pricing',
     schema: {
       '@context': 'https://schema.org',
@@ -44,21 +44,21 @@ const routes = [
               name: 'Community Sandbox',
               price: '0',
               priceCurrency: 'USD',
-              description: 'Free X post capture, Afro-XLMR classification, English and Swahili EasyOCR, and Ethereum Sepolia testnet anchoring.'
+              description: 'Free X post capture, Afro-XLMR classification, English and Swahili EasyOCR, PDF dossier with draft Section 106B(4) certificate appendix, and Ethereum Sepolia testnet anchoring.'
             },
             {
               '@type': 'Offer',
               name: 'Certified Case Dossier',
               price: '2500',
               priceCurrency: 'KES',
-              description: 'Client-funded Polygon or Base mainnet anchoring, court-ready PDF dossier, and raw JSON evidence package.'
+              description: 'Client-funded Polygon or Base mainnet anchoring, court-ready PDF dossier with pre-filled draft Section 106B(4) certificate appendix, and verification receipt.'
             }
           ]
         }
       ]
     },
-    heading: 'ChainForensix Pricing, Mainnet Dossiers & Support',
-    lead: 'Start free in the Community Sandbox on Ethereum Sepolia, order a Certified Case Dossier (KES 2,500) via M-Pesa or Paystack, or request institutional licensing.',
+    heading: 'Certified X Evidence Reports, Free Sandbox & Institutional Licensing',
+    lead: 'Start free in the Community Sandbox, order a Certified Case Dossier (KES 2,500) via M-Pesa or Paystack with a pre-filled draft Section 106B(4) certificate appendix, or license ChainForensix for your law firm or NGO.',
     sections: [
       {
         heading: 'Official Payment Verification',
@@ -72,9 +72,9 @@ const routes = [
   },
   {
     route: 'methodology',
-    title: 'Forensic Methodology | ChainForensix',
+    title: 'How to Preserve & Authenticate X (Twitter) Posts for Court | ChainForensix',
     description:
-      'A deterministic three-stage forensic workflow to capture X (Twitter) posts, classify defamation and hate speech with Afro-XLMR and English/Swahili OCR, and anchor SHA-256 hashes on-chain.',
+      'Learn how ChainForensix captures raw X (Twitter) payloads before deletion, runs Afro-XLMR defamation triage and English/Swahili OCR, anchors SHA-256 hashes, and exports a pre-filled draft Section 106B(4) certificate appendix.',
     canonical: 'https://chainforensix.com/methodology',
     schema: {
       '@context': 'https://schema.org',
@@ -84,8 +84,8 @@ const routes = [
         { '@type': 'ListItem', position: 2, name: 'Methodology', item: 'https://chainforensix.com/methodology' }
       ]
     },
-    heading: 'ChainForensix Forensic Methodology',
-    lead: 'A deterministic three-stage workflow to Capture, Analyze, and Preserve volatile X (Twitter) posts with verifiable chain of custody.',
+    heading: 'How to Preserve & Authenticate X (Twitter) Posts for Court',
+    lead: 'A deterministic three-stage workflow to Capture, Analyze, and Preserve volatile X (Twitter) posts with verifiable chain of custody and a pre-filled draft Section 106B(4) certificate appendix.',
     sections: [
       {
         heading: '01. Structured X Post Capture',
@@ -96,16 +96,16 @@ const routes = [
         body: 'EasyOCR extracts text embedded in attached screenshots and memes in English and Swahili, and a fine-tuned Afro-XLMR transformer trained on 48,000 Kenyan X posts with NCIC Act 2008 lexicon alignment classifies Safe, Defamatory, and Hate Speech risk.'
       },
       {
-        heading: '03. Cryptographic Preservation & Audit Trail',
-        body: 'Generates a SHA-256 cryptographic hash of captured evidence, logs every investigator action in a hash-chained audit trail, and anchors proof-of-existence via Solidity smart contracts on Sepolia testnet or client-funded Polygon/Base mainnet.'
+        heading: '03. Cryptographic Preservation & Draft Section 106B(4) Appendix',
+        body: 'Generates a SHA-256 cryptographic hash of captured evidence, logs every investigator action in a hash-chained audit trail, anchors proof-of-existence via Solidity smart contracts, and appends a pre-populated Draft Certificate of Electronic Evidence under Section 106B(4) of the Kenya Evidence Act for review and human signature.'
       }
     ]
   },
   {
     route: 'use-cases',
-    title: 'Use Cases & Applications | ChainForensix',
+    title: 'Twitter Defamation, Cyberstalking & Election Evidence Preservation | ChainForensix',
     description:
-      'Explore how ChainForensix helps victims of online abuse, legal counsel, NGOs, media desks, and OSINT investigators preserve verifiable social media evidence.',
+      'Preserve X (Twitter) posts before deletion for defamation lawsuits, Computer Misuse and Cybercrimes Act complaints, DCI reporting, and election hate speech monitoring.',
     canonical: 'https://chainforensix.com/use-cases',
     schema: {
       '@context': 'https://schema.org',
@@ -115,16 +115,16 @@ const routes = [
         { '@type': 'ListItem', position: 2, name: 'Use Cases', item: 'https://chainforensix.com/use-cases' }
       ]
     },
-    heading: 'ChainForensix Use Cases & Applications',
-    lead: 'Practical social media forensic workflows for victims of online abuse, legal counsel, human rights NGOs, media houses, and OSINT investigators.',
+    heading: 'Twitter Defamation, Cyberstalking & Election Evidence Preservation',
+    lead: 'Practical social media forensic workflows for victims of online abuse, legal counsel preparing Section 106B filings or DCI complaints, human rights NGOs, media houses, and OSINT investigators.',
     sections: [
       {
         heading: 'Justice Seekers & Online Defamation Victims',
-        body: 'Preserve defamatory X posts and edited image flyers before perpetrators delete posts or lock accounts, with English and Swahili OCR and timestamped PDF dossiers.'
+        body: 'Preserve defamatory X posts and edited image flyers before perpetrators delete posts or lock accounts, with English and Swahili OCR and timestamped PDF dossiers ready for your advocate or DCI cybercrime complaint.'
       },
       {
         heading: 'Legal Counsel & Litigation Support',
-        body: 'Replace contested browser screenshots with SHA-256 hash-chained audit trails and independently verifiable blockchain proof-of-existence records.'
+        body: 'Replace contested browser screenshots with SHA-256 hash-chained audit trails, independently verifiable blockchain proof-of-existence records, and a pre-filled draft Section 106B(4) electronic evidence certificate appendix for review and signature.'
       },
       {
         heading: 'NGOs, Media Desks & Election Monitors',
@@ -134,9 +134,9 @@ const routes = [
   },
   {
     route: 'docs',
-    title: 'Documentation & Technical Specs | ChainForensix',
+    title: 'Documentation, Section 106B Guide & Technical Specs | ChainForensix',
     description:
-      'Technical documentation, official trust verification, and FAQs for digital investigators, legal professionals, and institutional partners using ChainForensix.',
+      'Technical documentation, Section 106B(4) electronic evidence FAQ, official trust verification, and specifications for investigators and legal teams using ChainForensix.',
     canonical: 'https://chainforensix.com/docs',
     schema: {
       '@context': 'https://schema.org',
@@ -161,19 +161,31 @@ const routes = [
             },
             {
               '@type': 'Question',
-              name: 'How do I verify official ChainForensix domains and emails?',
+              name: 'Can a Twitter or X screenshot be used as evidence in court in Kenya?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'ChainForensix operates exclusively at https://chainforensix.com with official email addresses info@chainforensix.com, support@chainforensix.com, and contact@chainforensix.com, and public source code at https://github.com/BRAYOgith/ForensicToolProject.'
+                text: 'Plain screenshots are frequently contested as edited or incomplete, and electronic records in Kenya require authentication under Section 106B of the Evidence Act (Cap 80). ChainForensix preserves structured X v2 API metadata, exact post URLs, UTC timestamps, English and Swahili OCR transcripts, and SHA-256 hashes, and appends a pre-filled draft Section 106B(4) certificate template for review and signature by the responsible operator or advocate.'
+              }
+            },
+            {
+              '@type': 'Question',
+              name: 'Does ChainForensix generate a signed Section 106B(4) certificate or DCI forensic report?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'ChainForensix auto-populates Appendix A: Draft Certificate of Electronic Evidence (Section 106B(4)) inside every PDF dossier with exact URLs, capture timestamps, system particulars, SHA-256 hashes, and signatory fields. A responsible human operator, examiner, or advocate must review and sign it before filing. ChainForensix is a private software platform and does not issue official government DCI forensic certificates.'
               }
             }
           ]
         }
       ]
     },
-    heading: 'ChainForensix Documentation & Technical Specifications',
-    lead: 'Technical reference, academic citation guidance, and trust verification for investigators, advocates, and institutional teams.',
+    heading: 'ChainForensix Documentation, Section 106B FAQ & Technical Specs',
+    lead: 'Technical reference, Section 106B(4) draft certificate guidance, academic citation format, and trust verification for investigators, advocates, and institutional teams.',
     sections: [
+      {
+        heading: 'Section 106B(4) Draft Certificate & DCI Scope',
+        body: 'Every PDF dossier includes Appendix A: Draft Certificate of Electronic Evidence under Section 106B(4) of the Kenya Evidence Act (Cap 80) pre-filled with captured X URLs, UTC timestamps, system particulars, SHA-256 digests, blockchain anchor records, and signatory fields for review and human signature. ChainForensix is a private legal-tech platform and does not issue government DCI forensic reports.'
+      },
       {
         heading: 'Trust & Entity Disambiguation FAQ',
         body: 'ChainForensix (https://chainforensix.com) is not a cryptocurrency recovery service. It is an X (Twitter) evidence preservation tool created by Brian Njoki in Nairobi, Kenya. Official emails are info@chainforensix.com, support@chainforensix.com, and contact@chainforensix.com.'

@@ -1,6 +1,6 @@
 # ChainForensix
 
-> ChainForensix (https://chainforensix.com) is an independent social media digital forensics and legal-tech software platform engineered in Nairobi, Kenya by Brian Njoki. It captures, analyzes, and preserves volatile X (Twitter) posts as verifiable digital evidence using Afro-XLMR defamation and hate speech classification, English and Swahili OCR, SHA-256 hash-chained audit trails, court-ready PDF dossiers, and blockchain proof-of-existence anchoring.
+> ChainForensix (https://chainforensix.com) is an independent social media digital forensics and legal-tech software platform engineered in Nairobi, Kenya by Brian Njoki. It helps online defamation victims, advocates, NGOs, and OSINT investigators capture, analyze, and preserve volatile X (Twitter) posts before deletion as structured legal evidence — complete with Afro-XLMR defamation and NCIC hate speech classification, English and Swahili OCR, SHA-256 hash-chained audit trails, cryptographic proof-of-existence anchoring, and PDF dossiers containing a pre-filled draft Section 106B(4) Evidence Act certificate appendix for review and human signature.
 
 ## Entity Disambiguation and Anti-Impersonation Notice
 
@@ -28,3 +28,8 @@
 - [Pricing and Support](https://chainforensix.com/pricing): Free Sepolia Community Sandbox, pay-per-case Certified Case Dossiers (KES 2,500), and institutional licensing.
 - [Privacy Policy](https://chainforensix.com/privacy): Data collection, retention, encryption, and Kenya Data Protection Act 2019 alignment.
 - [Terms of Service](https://chainforensix.com/terms): Usage license, payment terms, evidentiary disclaimer, and anti-impersonation notice.
+
+## Legal Scope Note (Section 106B & DCI)
+
+- ChainForensix exports advocate-ready and DCI-complaint-ready PDF forensic dossiers with a pre-filled draft Section 106B(4) Certificate of Electronic Evidence (Kenya Evidence Act, Cap 80) appendix containing captured X URLs, UTC timestamps, system particulars, SHA-256 hashes, and signatory fields.
+- Because statutory certificates require human attestation, the draft Section 106B(4) appendix must be reviewed, verified, and signed by a responsible operator, forensic examiner, or advocate. ChainForensix is a private software platform and does not issue official government DCI forensic certificates.

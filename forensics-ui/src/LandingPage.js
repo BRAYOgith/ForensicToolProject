@@ -80,8 +80,8 @@ const LandingPage = () => {
     return (
         <div className="bg-[var(--bg-color)] text-[var(--text-primary)] min-h-screen font-sans overflow-x-hidden">
             <SEO
-                title="Forensic X Post Evidence & AI Defamation Audit"
-                description="Preserve X (Twitter) posts before deletion with Afro-XLMR defamation and NCIC hate speech classification, English and Swahili OCR, court-ready PDF dossiers, and blockchain anchoring."
+                title="Save X (Twitter) Posts as Court-Ready Legal Evidence"
+                description="Preserve X (Twitter) posts before deletion for defamation suits, cyberstalking reports, and hate speech investigations. Includes English and Swahili OCR, Afro-XLMR triage, PDF dossiers with a pre-filled draft Section 106B(4) certificate appendix, and cryptographic proof."
                 canonical="https://chainforensix.com/"
             />
 
@@ -128,8 +128,8 @@ const LandingPage = () => {
                             <div className="space-y-3 sm:space-y-4">
                                 <div className="bg-white p-5 sm:p-6 rounded-lg shadow-soft border border-gray-200">
                                     <span className="text-xs font-bold uppercase tracking-widest text-accent">Court Export</span>
-                                    <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">PDF Forensic Dossiers</h3>
-                                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">Structured reports with UTC timestamps, engagement metadata, charts, and verification hashes.</p>
+                                    <h3 className="font-bold text-lg mt-1 mb-1 text-[var(--text-primary)]">PDF Dossiers + Draft 106B(4)</h3>
+                                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">Structured reports with exact X URLs, UTC timestamps, verification hashes, and a pre-filled draft Section 106B(4) certificate appendix ready for review and signature.</p>
                                 </div>
                                 <div className="bg-accent p-5 sm:p-6 rounded-lg shadow-md text-white">
                                     <span className="text-xs font-bold uppercase tracking-widest opacity-85">Chain of Custody</span>
@@ -188,7 +188,7 @@ const LandingPage = () => {
                                         { title: 'One-Paste URL Capture', desc: 'Paste any X status URL or Post ID to capture full post text, timestamps, author metadata, media URLs, and engagement figures.' },
                                         { title: 'Swahili & English OCR', desc: 'Automatically extracts text embedded inside screenshots and images so abuse hidden in visual attachments is never missed.' },
                                         { title: 'Defamation & NCIC Triage', desc: 'AI flags Safe, Defamatory, or Hate Speech content with probability scores and extracted forensic markers.' },
-                                        { title: 'Court-Ready PDF Dossiers', desc: 'Export structured PDF reports with investigator attribution, charts, and blockchain verification hashes.' }
+                                        { title: 'Court-Ready PDF Dossiers & Draft 106B(4)', desc: 'Export structured PDF dossiers with exact post URLs, verification hashes, and a pre-filled draft Section 106B(4) certificate appendix ready for review and signature by you or your advocate.' }
                                     ].map((item, i) => (
                                         <button
                                             key={i}

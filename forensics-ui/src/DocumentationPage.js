@@ -34,6 +34,22 @@ const docsSchema = {
                 },
                 {
                     '@type': 'Question',
+                    name: 'Can a Twitter or X screenshot be used as evidence in court in Kenya?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Plain screenshots are often contested as edited or incomplete, and electronic records in Kenya must be accompanied by a signed Certificate of Electronic Evidence under Section 106B(4) of the Evidence Act (Cap 80). ChainForensix preserves structured X v2 API metadata, exact post URLs, UTC timestamps, English and Swahili OCR transcripts, and SHA-256 hashes, and appends a pre-filled draft Section 106B(4) certificate template for review and signature by the responsible operator or advocate.'
+                    }
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Does ChainForensix generate a signed Section 106B(4) certificate or DCI forensic report?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'ChainForensix automatically populates a Draft Section 106B(4) Certificate of Electronic Evidence appendix inside every PDF dossier with exact source URLs, capture timestamps, system particulars, SHA-256 hashes, and signatory fields. Because statutory certificates legally require human attestation, a responsible operator, forensic examiner, or advocate must review and sign the draft before filing. ChainForensix is a private legal-tech tool and does not issue official government DCI forensic certificates, though its dossiers are structured to support advocates and DCI cybercrime complaints.'
+                    }
+                },
+                {
+                    '@type': 'Question',
                     name: 'How do I preserve an X post as evidence?',
                     acceptedAnswer: {
                         '@type': 'Answer',
@@ -164,6 +180,20 @@ const DocumentationPage = () => {
                             <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">How do I verify official ChainForensix domains and emails?</h3>
                             <p className="text-[var(--text-secondary)] leading-relaxed">
                                 Our only official website is <strong>https://chainforensix.com</strong>, and official emails come strictly from <a href={MAIL_LINKS.info} className="text-accent font-semibold hover:underline">info@chainforensix.com</a>, <a href={MAIL_LINKS.support} className="text-accent font-semibold hover:underline">support@chainforensix.com</a>, and <a href={MAIL_LINKS.contact} className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>. Our public source code is maintained by founder Brian Njoki at <a href="https://github.com/BRAYOgith/ForensicToolProject" target="_blank" rel="noopener noreferrer" className="text-accent font-semibold hover:underline">github.com/BRAYOgith/ForensicToolProject</a>.
+                            </p>
+                        </div>
+
+                        <div className="card-base group hover:border-accent transition-colors">
+                            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">Can a Twitter or X screenshot be used as evidence in court in Kenya?</h3>
+                            <p className="text-[var(--text-secondary)] leading-relaxed">
+                                Plain screenshots are routinely challenged as doctored or out of context, and electronic records in Kenya require authentication under <strong>Section 106B of the Evidence Act (Cap 80)</strong>. ChainForensix captures raw X v2 API metadata, exact post URLs, UTC timestamps, English and Swahili OCR text, and SHA-256 hashes so your advocate has structured technical proof rather than an unverified screenshot.
+                            </p>
+                        </div>
+
+                        <div className="card-base group hover:border-accent transition-colors">
+                            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">Does ChainForensix generate a Section 106B(4) certificate or DCI forensic report?</h3>
+                            <p className="text-[var(--text-secondary)] leading-relaxed">
+                                Every ChainForensix PDF dossier includes <strong>Appendix A: Draft Certificate of Electronic Evidence (Section 106B(4))</strong> pre-populated with exact captured X URLs, UTC timestamps, system particulars, SHA-256 digests, blockchain anchor references, and signatory fields. Because statutory certificates legally require human attestation, a responsible operator, forensic examiner, or advocate must review and sign the draft before filing in court. ChainForensix is a private software platform and does not issue government DCI forensic reports, though our dossiers are formatted to assist advocates and complainants filing Computer Misuse and Cybercrimes Act (2018) or DCI cybercrime complaints.
                             </p>
                         </div>
 

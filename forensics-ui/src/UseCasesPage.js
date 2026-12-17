@@ -15,9 +15,9 @@ const UseCasesPage = () => {
     return (
         <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] font-sans transition-colors duration-300">
             <SEO
-                title="Use Cases & Applications"
-                description="Explore how ChainForensix helps victims of online abuse, legal counsel, NGOs, and OSINT investigators preserve verifiable social media evidence."
-                keywords="Forensics Use Cases, Legal Evidence, Digital Harassment, OSINT Investigation, Defamation Lawsuit Support, Election Monitoring Kenya"
+                title="Twitter Defamation, Cyberstalking & Election Evidence Preservation"
+                description="Preserve X (Twitter) posts before deletion for defamation lawsuits, Computer Misuse and Cybercrimes Act complaints, DCI reporting, and election hate speech monitoring."
+                keywords="Twitter defamation evidence Kenya, save tweet before deletion, Section 106B electronic evidence, DCI cybercrime complaint evidence, Computer Misuse and Cybercrimes Act, Election Monitoring Kenya, OSINT Investigation"
                 canonical="https://chainforensix.com/use-cases"
                 schema={useCasesSchema}
             />
@@ -67,7 +67,7 @@ const UseCasesPage = () => {
                         </p>
                         <div className="bg-[var(--bg-color)] p-4 rounded text-xs border border-[var(--border-color)] leading-relaxed">
                             <strong>ChainForensix Solution:</strong><br />
-                            Immediate capture of the post and attached image text via English/Swahili OCR, bundled into a timestamped PDF dossier ready for your advocate or police report.
+                            Immediate capture of the post URL, metadata, and attached image text via English/Swahili OCR, bundled into a timestamped PDF dossier with a pre-filled draft Section 106B(4) certificate appendix ready for your advocate or DCI cybercrime complaint.
                         </div>
                     </div>
                 </section>
@@ -92,7 +92,7 @@ const UseCasesPage = () => {
                             </li>
                             <li className="flex items-start gap-3">
                                 <span className="text-accent font-bold mt-0.5">+</span>
-                                <span className="text-[var(--text-secondary)]"><strong>Client-Funded Mainnet Proof:</strong> Request production mainnet anchoring per case for high-stakes litigation.</span>
+                                <span className="text-[var(--text-secondary)]"><strong>Draft Section 106B(4) Appendix:</strong> Every PDF dossier includes a pre-populated Section 106B(4) electronic evidence certificate template with exact URLs, system particulars, and hashes ready for operator or advocate review and signature.</span>
                             </li>
                         </ul>
                         <Link to="/pricing#inquiry" className="text-accent font-bold hover:underline">Request a Certified Dossier &rarr;</Link>

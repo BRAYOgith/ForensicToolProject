@@ -330,9 +330,9 @@ const PricingPage = () => {
     return (
         <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] font-sans transition-colors duration-300 overflow-x-hidden">
             <SEO
-                title="Pricing, M-Pesa Support, Mainnet Dossiers & Licensing"
-                description="Use the free ChainForensix sandbox, pay via M-Pesa STK Push or card to support mainnet migration or fund a certified forensic dossier, or inquire about institutional licensing."
-                keywords="ChainForensix pricing, M-Pesa donate Kenya tech, forensic X dossier Kenya, blockchain evidence mainnet, social media forensics licensing"
+                title="Certified X Evidence Reports (KES 2,500), Free Sandbox & Licensing"
+                description="Use the free ChainForensix sandbox, pay KES 2,500 via M-Pesa or Paystack for a Certified Case Dossier with a pre-filled draft Section 106B(4) certificate appendix and mainnet proof, or inquire about law firm and NGO licensing."
+                keywords="ChainForensix pricing, certified X evidence report Kenya, Section 106B dossier KES 2500, M-Pesa legal tech Kenya, social media forensics licensing"
                 canonical="https://chainforensix.com/pricing"
             />
 
@@ -402,7 +402,7 @@ const PricingPage = () => {
                                     <li>+ Client-funded anchoring on Polygon or Base Mainnet</li>
                                     <li>+ Independent block explorer verification receipt</li>
                                     <li>+ Full caption + Swahili/English OCR forensic audit</li>
-                                    <li>+ Court-ready PDF dossier and raw JSON evidence package</li>
+                                    <li>+ Court-ready PDF dossier with pre-filled draft Section 106B(4) certificate appendix</li>
                                     <li>+ Optional Done-For-You multi-post litigation capture</li>
                                 </ul>
                             </div>

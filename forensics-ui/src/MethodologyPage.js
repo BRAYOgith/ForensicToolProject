@@ -15,8 +15,8 @@ const MethodologyPage = () => {
     return (
         <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] font-sans transition-colors duration-300">
             <SEO
-                title="Forensic Methodology"
-                description="A deterministic, three-stage process to Capture, Analyze, and Preserve digital evidence from X posts with verifiable chain of custody."
+                title="How to Preserve & Authenticate X (Twitter) Posts for Court"
+                description="Learn how ChainForensix captures raw X (Twitter) payloads before deletion, runs Afro-XLMR defamation triage and English/Swahili OCR, anchors SHA-256 hashes, and exports a pre-filled draft Section 106B(4) certificate appendix."
                 canonical="https://chainforensix.com/methodology"
                 schema={methodologySchema}
             />
@@ -118,7 +118,7 @@ const MethodologyPage = () => {
                     <div className="bg-accent text-white p-6 sm:p-8 rounded-lg shadow-lg">
                         <h2 className="text-xl font-bold mb-2 font-heading">Court-Ready Evidence Packaging</h2>
                         <p className="opacity-95 leading-relaxed mb-6 text-sm sm:text-base">
-                            By combining raw post metadata, OCR transcripts, tamper-evident SHA-256 audit logs, and on-chain verification hashes into a downloadable PDF dossier, ChainForensix provides far stronger technical authenticity than standard screenshots.
+                            By combining raw post metadata, exact source URLs, OCR transcripts, tamper-evident SHA-256 audit logs, on-chain verification hashes, and a pre-filled draft Section 106B(4) electronic evidence certificate appendix ready for operator or advocate review and signature, ChainForensix provides far stronger technical authenticity than plain browser screenshots.
                         </p>
                         <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4">
                             <Link to="/login" className="w-full sm:w-auto text-center bg-white text-accent px-5 py-3 rounded font-bold text-xs uppercase tracking-wider hover:bg-gray-100 transition-colors">

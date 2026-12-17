@@ -3,9 +3,9 @@ import { Helmet } from 'react-helmet-async';
 
 const SEO = ({ title, description, keywords, canonical, type = 'website', image, schema }) => {
     const siteUrl = 'https://chainforensix.com';
-    const siteTitle = 'ChainForensix | Forensic X Post Evidence & AI Defamation Audit';
+    const siteTitle = 'ChainForensix | Save X (Twitter) Posts as Court-Ready Legal Evidence';
     const currentTitle = title ? `${title} | ChainForensix` : siteTitle;
-    const currentDescription = description || 'Capture, analyze, and preserve X (Twitter) posts as court-ready digital evidence with Afro-XLMR defamation detection, English and Swahili OCR, and blockchain proof.';
+    const currentDescription = description || 'Save X (Twitter) posts before deletion as structured legal evidence with Afro-XLMR defamation triage, English and Swahili OCR, a pre-filled draft Section 106B(4) electronic evidence certificate appendix, and cryptographic proof.';
     const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
     const currentUrl = canonical || `${siteUrl}${pathname === '/' ? '/' : pathname}`;
     const currentImage = image || `${siteUrl}/logo512.png`;

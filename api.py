@@ -89,6 +89,139 @@ def generate_pdf(html_content, options=None):
         logger.error(f"PDF generation failed: {e}")
         raise
 
+def _get_blockchain_network_info():
+    chain_id = str(os.getenv('CHAIN_ID', '11155111')).strip()
+    network_map = {
+        '1': 'Ethereum Mainnet',
+        '137': 'Polygon PoS Mainnet',
+        '8453': 'Base Mainnet',
+        '11155111': 'Ethereum Sepolia Testnet',
+    }
+    network_name = os.getenv('BLOCKCHAIN_NETWORK_NAME', '').strip() or network_map.get(chain_id, f'EVM Chain {chain_id}')
+    contract_address = (os.getenv('CONTRACT_ADDRESS') or '').strip() or 'Configured on deployment'
+    return network_name, chain_id, contract_address
+
+
+def _format_x_post_url(author, post_id):
+    clean_post_id = str(post_id or '').strip()
+    clean_author = str(author or '').strip().lstrip('@')
+    if not clean_post_id:
+        return 'N/A'
+    if clean_author:
+        return f'https://x.com/{clean_author}/status/{clean_post_id}'
+    return f'https://x.com/i/web/status/{clean_post_id}'
+
+
+def _build_section_106b_appendix_html(esc, report_subject, operator_name, generated_at_str, fetched_records, stored_records, is_admin_report=False):
+    network_name, chain_id, contract_address = _get_blockchain_network_info()
+
+    fetched_rows_html = []
+    for idx, r in enumerate(fetched_records, 1):
+        if is_admin_report:
+            post_id, author, captured_at, status_text = r[0], r[2], r[3], r[4] or 'Captured'
+        else:
+            post_id, author, captured_at = r[0], r[2], r[5]
+            status_text = 'Hash Verified' if r[6] == 1 else 'Hash Mismatch Alert' if r[6] == 0 else 'Pending Anchor'
+        source_url = _format_x_post_url(author, post_id)
+        fetched_rows_html.append(
+            f"<tr>"
+            f"<td>{idx}</td>"
+            f"<td><code>{esc(post_id)}</code></td>"
+            f"<td style='word-break:break-all;'>{esc(source_url)}</td>"
+            f"<td>{esc(captured_at)}</td>"
+            f"<td>{esc(status_text)}</td>"
+            f"</tr>"
+        )
+
+    fetched_table_html = (
+        f"<table class='cert-table'>"
+        f"<thead><tr><th>#</th><th>Post ID</th><th>Source X URL</th><th>Captured (UTC)</th><th>Status</th></tr></thead>"
+        f"<tbody>{''.join(fetched_rows_html)}</tbody>"
+        f"</table>"
+        if fetched_rows_html else "<p>No captured X post records included in this filtered period.</p>"
+    )
+
+    stored_rows_html = []
+    for idx, r in enumerate(stored_records, 1):
+        evidence_uid, internal_hash, eth_tx, anchored_at = r[0], r[1], r[2], r[3]
+        stored_rows_html.append(
+            f"<tr>"
+            f"<td>{idx}</td>"
+            f"<td><code>{esc(evidence_uid)}</code></td>"
+            f"<td style='word-break:break-all;'><code>{esc(internal_hash)}</code></td>"
+            f"<td style='word-break:break-all;'><code>{esc(eth_tx)}</code></td>"
+            f"<td>{esc(anchored_at)}</td>"
+            f"</tr>"
+        )
+
+    stored_table_html = (
+        f"<table class='cert-table'>"
+        f"<thead><tr><th>#</th><th>Vault UID</th><th>SHA-256 Storage Hash</th><th>On-Chain Tx Hash</th><th>Anchored (UTC)</th></tr></thead>"
+        f"<tbody>{''.join(stored_rows_html)}</tbody>"
+        f"</table>"
+        if stored_rows_html else "<p>No on-chain anchored records included in this filtered period.</p>"
+    )
+
+    return f"""
+        <div class="cert-appendix">
+            <div class="header">
+                <h1>Appendix A: Draft Certificate of Electronic Evidence</h1>
+                <p>Section 106B(4) of the Evidence Act (Cap 80, Laws of Kenya)</p>
+                <div class="metadata">
+                    Dossier Reference: {esc(report_subject)} | Generated (UTC): {esc(generated_at_str)}
+                </div>
+            </div>
+
+            <div class="cert-notice">
+                <strong>Important Legal Notice:</strong> This draft certificate is automatically populated with technical particulars from ChainForensix to assist complainants, investigators, and advocates preparing civil defamation pleadings, Computer Misuse and Cybercrimes Act (2018) filings, or DCI cybercrime complaints. Software alone cannot execute a statutory certificate; a responsible human operator, forensic examiner, or advocate must review, verify, complete, and sign this document before filing.
+            </div>
+
+            <h2>1. Identification of Electronic Records and Manner of Production</h2>
+            <div class="evidence">
+                <p><strong>Platform &amp; Official Domain:</strong> ChainForensix (https://chainforensix.com)</p>
+                <p><strong>Workspace Account / Subject:</strong> {esc(operator_name)} ({esc(report_subject)})</p>
+                <p><strong>Manner of Production:</strong> Public X (Twitter) post payloads, metadata, and media URLs were retrieved programmatically via the X v2 API, processed for text and image OCR extraction (English and Swahili via EasyOCR) and Afro-XLMR risk triage, encrypted at rest using AES, logged in a SHA-256 hash-chained audit trail, and rendered directly into this PDF dossier.</p>
+                <p><strong>Captured Post Schedule ({len(fetched_rows_html)} records):</strong></p>
+                {fetched_table_html}
+            </div>
+
+            <h2>2. Particulars of System and Cryptographic Integrity Controls</h2>
+            <div class="evidence">
+                <p><strong>Forensic Software Stack:</strong> ChainForensix Web Platform (Python Flask API, React 18 UI, Afro-XLMR + NCIC Act 2008 lexicon triage, EasyOCR)</p>
+                <p><strong>Cryptographic Hashing Standard:</strong> SHA-256 record digests and hash-chained investigator audit logs</p>
+                <p><strong>Blockchain Anchor Network:</strong> {esc(network_name)} (Chain ID: {esc(chain_id)})</p>
+                <p><strong>Smart Contract Address:</strong> <code style="word-break:break-all;">{esc(contract_address)}</code></p>
+                <p><strong>Official Verification Channels:</strong> support@chainforensix.com | contact@chainforensix.com</p>
+                <p><strong>On-Chain Anchor Schedule ({len(stored_rows_html)} records):</strong></p>
+                {stored_table_html}
+            </div>
+
+            <h2>3. Statutory Declaration (Section 106B(4) Evidence Act)</h2>
+            <div class="evidence">
+                <p>I, ______________________________________________________________, of National ID / Passport / Practice No. __________________________, holding the responsible position of ______________________________________________ in relation to the operation of the computer device and ChainForensix workspace account used to produce this electronic record, hereby certify as follows:</p>
+                <ol class="cert-list">
+                    <li>The electronic records and printouts contained in this Forensic Evidence Dossier were produced through the computer system and ChainForensix software described in Section 2 above from public X (Twitter) posts accessible at the recorded UTC timestamps.</li>
+                    <li>During the material period when the electronic records were captured, stored, analyzed, and exported, the computer system and ChainForensix platform were operating properly and reliably, or any temporary interruption did not affect the electronic records or the accuracy of their contents.</li>
+                    <li>The extracted text, metadata, SHA-256 cryptographic hashes, and blockchain transaction references (where anchored) reproduce the captured electronic records without alteration.</li>
+                    <li>I confirm that the particulars stated in this certificate are true to the best of my knowledge, information, and belief.</li>
+                </ol>
+            </div>
+
+            <h2>4. Verification and Signature</h2>
+            <div class="evidence">
+                <div class="sig-grid">
+                    <div class="sig-field"><span class="sig-label">Full Name of Signatory:</span><div class="sig-line"></div></div>
+                    <div class="sig-field"><span class="sig-label">Designation / Capacity:</span><div class="sig-line"></div></div>
+                    <div class="sig-field"><span class="sig-label">Organization / Law Firm:</span><div class="sig-line"></div></div>
+                    <div class="sig-field"><span class="sig-label">Place of Signing (City, Country):</span><div class="sig-line"></div></div>
+                    <div class="sig-field"><span class="sig-label">Date of Signing:</span><div class="sig-line"></div></div>
+                    <div class="sig-field"><span class="sig-label">Signature (and Official Stamp if applicable):</span><div class="sig-line"></div></div>
+                </div>
+            </div>
+        </div>
+    """
+
+
 def _generate_pdf_safe(html_content, options=None):
     return generate_pdf(html_content, options)
 
@@ -3500,6 +3633,17 @@ def generate_report(current_user, user_id):
     hate_count = sum(1 for item in fetched if item[7] == 'Hate Speech')
 
     esc = lambda v: html_lib.escape(str(v if v is not None else ''), quote=True)
+    network_name, _, _ = _get_blockchain_network_info()
+    generated_utc_str = now.strftime('%Y-%m-%d %H:%M:%S UTC')
+    section_106b_html = _build_section_106b_appendix_html(
+        esc=esc,
+        report_subject=report_subject,
+        operator_name=username,
+        generated_at_str=generated_utc_str,
+        fetched_records=fetched[:max_fetched],
+        stored_records=stored[:max_stored],
+        is_admin_report=False,
+    )
 
     html_content = f"""
     <html>
@@ -3510,14 +3654,31 @@ def generate_report(current_user, user_id):
             .header {{ text-align: center; border-bottom: 2px solid #1a73e8; padding-bottom: 20px; margin-bottom: 30px; }}
             h1 {{ color: #1a73e8; margin-bottom: 5px; }}
             .metadata {{ color: #666; font-size: 12px; margin-bottom: 20px; }}
-            h2 {{ color: #1a73e8; border-left: 5px solid #1a73e8; padding-left: 10px; margin-top: 40px; }}
+            h2 {{ color: #1a73e8; border-left: 5px solid #1a73e8; padding-left: 10px; margin-top: 32px; }}
             .evidence {{ border: 1px solid #eee; padding: 15px; margin: 15px 0; border-radius: 8px; background: #fafafa; page-break-inside: avoid; }}
             .verified {{ color: #10b981; font-weight: bold; }}
             .not-verified {{ color: #ef4444; font-weight: bold; }}
             .skipped {{ color: #94a3b8; }}
+            .stats-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }}
+            .stat-card {{ background: #f5f5f5; border-radius: 8px; padding: 15px; text-align: center; border-left: 3px solid #1a73e8; }}
+            .stat-value {{ font-size: 24px; font-weight: 700; color: #1a73e8; }}
+            .stat-label {{ font-size: 10px; text-transform: uppercase; color: #666; margin-top: 5px; }}
+            .filters {{ background: #f5f5f5; padding: 15px; border-radius: 8px; margin-bottom: 20px; }}
+            .filter-tag {{ background: #ddd; padding: 4px 10px; border-radius: 15px; font-size: 11px; margin-right: 8px; display: inline-block; }}
             .charts-container {{ display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 30px; }}
             .chart-box {{ width: 45%; text-align: center; margin-bottom: 20px; page-break-inside: avoid; }}
             .chart-img {{ width: 100%; border: 1px solid #ddd; border-radius: 8px; }}
+            .cert-appendix {{ page-break-before: always; }}
+            .cert-notice {{ background: #f5f5f5; border-left: 4px solid #1a73e8; padding: 12px 15px; border-radius: 6px; font-size: 12px; color: #444; margin-bottom: 20px; }}
+            .cert-table {{ width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }}
+            .cert-table th, .cert-table td {{ border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }}
+            .cert-table th {{ background: #1a73e8; color: #fff; font-weight: 600; }}
+            .cert-list {{ padding-left: 20px; margin: 10px 0; }}
+            .cert-list li {{ margin-bottom: 8px; }}
+            .sig-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 24px; margin-top: 10px; }}
+            .sig-field {{ page-break-inside: avoid; }}
+            .sig-label {{ display: block; font-size: 11px; font-weight: 600; color: #555; margin-bottom: 18px; }}
+            .sig-line {{ border-bottom: 1px solid #333; height: 14px; }}
             .footer {{ margin-top: 50px; text-align: center; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 20px; }}
         </style>
     </head>
@@ -3526,7 +3687,7 @@ def generate_report(current_user, user_id):
             <h1>Forensic Evidence Dossier</h1>
             <p>{esc(report_subject)}</p>
             <div class="metadata">
-                Date Generated (UTC): {now.strftime('%Y-%m-%d %H:%M:%S UTC')}
+                Date Generated (UTC): {generated_utc_str}
             </div>
         </div>
 
@@ -3555,6 +3716,7 @@ def generate_report(current_user, user_id):
         {''.join([
             f"<div class='evidence'>"
             f"<p><strong>Network Post ID:</strong> {esc(r[0])}</p>"
+            f"<p><strong>Source X URL:</strong> <span style='word-break:break-all;'>{esc(_format_x_post_url(r[2], r[0]))}</span></p>"
             f"<p><strong>Extracted Content:</strong> <i style='color: #444;'>{esc(r[1])}</i></p>"
             f"<p><strong>Subject Handle:</strong> @{esc(r[2])}</p>"
             f"<p><strong>Post Timestamp:</strong> {esc(r[3])}</p>"
@@ -3572,7 +3734,7 @@ def generate_report(current_user, user_id):
         {''.join([
             f"<div class='evidence'><p><strong>Evidence Vault UID:</strong> {esc(r[0])}</p>"
             f"<p><strong>Internal Storage Hash:</strong> <code style='font-size: 10px;'>{esc(r[1])}</code></p>"
-            f"<p><strong>Ethereum On-Chain Hash (Sepolia):</strong> <code style='font-size: 10px;'>{esc(r[2])}</code></p>"
+            f"<p><strong>On-Chain Transaction Hash ({esc(network_name)}):</strong> <code style='font-size: 10px;'>{esc(r[2])}</code></p>"
             f"<p><strong>Content:</strong> <i>{esc(r[5])}</i></p>"
             f"<p><strong>Author:</strong> @{esc(r[6])}</p>"
             f"<p><strong>Category:</strong> {esc(r[7])}</p>"
@@ -3580,8 +3742,10 @@ def generate_report(current_user, user_id):
             for r in stored[:max_stored]
         ])}
 
+        {section_106b_html}
+
         <div class="footer">
-            <p>This document contains cryptographically secured forensic evidence from ChainForensix.<br/>
+            <p>This document contains cryptographically secured forensic evidence from ChainForensix (https://chainforensix.com).<br/>
             Any alteration to the digital content will invalidate the on-chain anchor.</p>
         </div>
     </body>
@@ -4507,10 +4671,22 @@ def admin_gen_rep(current_user):
     chart_harm = _safe_base64_image(charts.get('harm', ''))
 
     esc = lambda v: html_lib.escape(str(v if v is not None else ''), quote=True)
+    network_name, _, _ = _get_blockchain_network_info()
+    generated_utc_str = now.strftime('%Y-%m-%d %H:%M:%S UTC')
+    section_106b_html = _build_section_106b_appendix_html(
+        esc=esc,
+        report_subject=report_subject,
+        operator_name=username if target_user_id else 'All Investigators',
+        generated_at_str=generated_utc_str,
+        fetched_records=fetched[:max_fetched],
+        stored_records=stored[:max_stored],
+        is_admin_report=True,
+    )
 
     fetched_html = (
         ''.join([
             f"<div class='evidence'><p><strong>Network Post ID:</strong> {esc(r[0])}</p>"
+            f"<p><strong>Source X URL:</strong> <span style='word-break:break-all;'>{esc(_format_x_post_url(r[2], r[0]))}</span></p>"
             f"<p><strong>Content:</strong> {esc(r[1])}</p>"
             f"<p><strong>Author:</strong> @{esc(r[2])}</p>"
             f"<p><strong>Timestamp:</strong> {esc(r[3])}</p></div>"
@@ -4522,7 +4698,7 @@ def admin_gen_rep(current_user):
         ''.join([
             f"<div class='evidence'><p><strong>Evidence ID:</strong> {esc(r[0])}</p>"
             f"<p><strong>TX Hash:</strong> {esc(r[1])}</p>"
-            f"<p><strong>Ethereum:</strong> <code>{esc(r[2])}</code></p>"
+            f"<p><strong>On-Chain Transaction Hash ({esc(network_name)}):</strong> <code>{esc(r[2])}</code></p>"
             f"<p><strong>Saved:</strong> {esc(r[3])}</p></div>"
             for r in stored[:max_stored]
         ]) if stored else '<p>No stored records.</p>'
@@ -4547,7 +4723,7 @@ def admin_gen_rep(current_user):
         .header {{ text-align: center; border-bottom: 2px solid #1a73e8; padding-bottom: 20px; margin-bottom: 30px; }}
         h1 {{ color: #1a73e8; margin-bottom: 5px; }}
         .metadata {{ color: #666; font-size: 12px; margin-bottom: 20px; }}
-        h2 {{ color: #1a73e8; border-left: 5px solid #1a73e8; padding-left: 10px; margin-top: 40px; }}
+        h2 {{ color: #1a73e8; border-left: 5px solid #1a73e8; padding-left: 10px; margin-top: 32px; }}
         .evidence {{ border: 1px solid #eee; padding: 15px; margin: 15px 0; border-radius: 8px; background: #fafafa; page-break-inside: avoid; }}
         .verified {{ color: #10b981; font-weight: bold; }}
         .not-verified {{ color: #ef4444; font-weight: bold; }}
@@ -4555,6 +4731,17 @@ def admin_gen_rep(current_user):
         .charts-container {{ display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 30px; }}
         .chart-box {{ width: 45%; text-align: center; margin-bottom: 20px; page-break-inside: avoid; }}
         .chart-img {{ width: 100%; border: 1px solid #ddd; border-radius: 8px; }}
+        .cert-appendix {{ page-break-before: always; }}
+        .cert-notice {{ background: #f5f5f5; border-left: 4px solid #1a73e8; padding: 12px 15px; border-radius: 6px; font-size: 12px; color: #444; margin-bottom: 20px; }}
+        .cert-table {{ width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }}
+        .cert-table th, .cert-table td {{ border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }}
+        .cert-table th {{ background: #1a73e8; color: #fff; font-weight: 600; }}
+        .cert-list {{ padding-left: 20px; margin: 10px 0; }}
+        .cert-list li {{ margin-bottom: 8px; }}
+        .sig-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 24px; margin-top: 10px; }}
+        .sig-field {{ page-break-inside: avoid; }}
+        .sig-label {{ display: block; font-size: 11px; font-weight: 600; color: #555; margin-bottom: 18px; }}
+        .sig-line {{ border-bottom: 1px solid #333; height: 14px; }}
         .footer {{ margin-top: 50px; text-align: center; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 20px; }}
         .stats-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }}
         .stat-card {{ background: #f5f5f5; border-radius: 8px; padding: 15px; text-align: center; border-left: 3px solid #1a73e8; }}
@@ -4567,7 +4754,7 @@ def admin_gen_rep(current_user):
 <body>
     <div class="header">
         <h1>Forensic Evidence Report</h1>
-        <p>Generated {now.strftime('%Y-%m-%d at %H:%M:%S UTC')}</p>
+        <p>Generated {generated_utc_str}</p>
     </div>
     <p style="color:#666;margin-bottom:20px;">{esc(report_subject)}</p>
     <div class="filters">
@@ -4587,8 +4774,9 @@ def admin_gen_rep(current_user):
     {fetched_html}
     <h2>Immutable Blockchain Anchor Log</h2>
     {stored_html}
+    {section_106b_html}
     <div class="footer">
-        <p>&copy; {now.year} ChainForensix - Forensic Evidence Report</p>
+        <p>&copy; {now.year} ChainForensix (https://chainforensix.com) - Forensic Evidence Report</p>
     </div>
 </body>
 </html>"""
