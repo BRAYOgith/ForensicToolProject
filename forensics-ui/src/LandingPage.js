@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
+import { MAIL_LINKS } from './utils/mailLinks';
 
 const LandingPage = () => {
     const [activePointSeeker, setActivePointSeeker] = useState(0);
@@ -399,7 +400,11 @@ const LandingPage = () => {
                             </div>
                             <div>
                                 <strong className="text-[var(--text-primary)] block">Verified Email Channels</strong>
-                                <span>info@, support@, contact@chainforensix.com</span>
+                                <span className="flex flex-wrap gap-x-2 gap-y-1">
+                                    <a href={MAIL_LINKS.info} className="text-accent font-semibold hover:underline">info@</a>
+                                    <a href={MAIL_LINKS.support} className="text-accent font-semibold hover:underline">support@</a>
+                                    <a href={MAIL_LINKS.contact} className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>
+                                </span>
                             </div>
                             <div>
                                 <strong className="text-[var(--text-primary)] block">Public Source Repository</strong>

@@ -1,5 +1,6 @@
 import React from 'react';
 import SEO from './components/SEO';
+import { MAIL_LINKS } from './utils/mailLinks';
 
 const TermsPage = () => {
     return (
@@ -27,7 +28,7 @@ const TermsPage = () => {
                     </section>
                     <section>
                         <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mb-3">4. Payments, Dossiers, and Refunds</h2>
-                        <p>The Community Sandbox on Ethereum Sepolia is provided free of charge. Paid Certified Case Dossiers, institutional licenses, and voluntary infrastructure sponsorships are processed transparently via Safaricom M-Pesa or Paystack on https://chainforensix.com or through formal invoices issued by <a href="mailto:contact@chainforensix.com" className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>. If a paid dossier cannot be fulfilled due to technical failure or post unavailability prior to capture, email <a href="mailto:support@chainforensix.com" className="text-accent font-semibold hover:underline">support@chainforensix.com</a> within 7 days for a review and refund.</p>
+                        <p>The Community Sandbox on Ethereum Sepolia is provided free of charge. Paid Certified Case Dossiers, institutional licenses, and voluntary infrastructure sponsorships are processed transparently via Safaricom M-Pesa or Paystack on https://chainforensix.com or through formal invoices issued by <a href={MAIL_LINKS.contact} className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>. If a paid dossier cannot be fulfilled due to technical failure or post unavailability prior to capture, email <a href={MAIL_LINKS.refund} className="text-accent font-semibold hover:underline">support@chainforensix.com</a> within 7 days for a review and refund.</p>
                     </section>
                     <section>
                         <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mb-3">5. Legal and Evidentiary Disclaimer</h2>
@@ -35,7 +36,7 @@ const TermsPage = () => {
                     </section>
                     <section>
                         <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mb-3">6. Contact</h2>
-                        <p>Questions regarding these terms may be directed to <a href="mailto:info@chainforensix.com" className="text-accent font-semibold hover:underline">info@chainforensix.com</a> or <a href="mailto:support@chainforensix.com" className="text-accent font-semibold hover:underline">support@chainforensix.com</a>.</p>
+                        <p>Questions regarding these terms may be directed to <a href={MAIL_LINKS.info} className="text-accent font-semibold hover:underline">info@chainforensix.com</a> or <a href={MAIL_LINKS.support} className="text-accent font-semibold hover:underline">support@chainforensix.com</a>.</p>
                     </section>
                 </div>
             </div>

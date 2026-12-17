@@ -1,5 +1,6 @@
 import React from 'react';
 import SEO from './components/SEO';
+import { MAIL_LINKS } from './utils/mailLinks';
 
 const PrivacyPage = () => {
     return (
@@ -37,7 +38,7 @@ const PrivacyPage = () => {
                     </section>
                     <section>
                         <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mb-3">5. Official Privacy Contact</h2>
-                        <p>For privacy requests, data deletion, or compliance questions, contact us exclusively through our verified domain channels: <a href="mailto:support@chainforensix.com" className="text-accent font-semibold hover:underline">support@chainforensix.com</a> or <a href="mailto:contact@chainforensix.com" className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>.</p>
+                        <p>For privacy requests, data deletion, or compliance questions, contact us exclusively through our verified domain channels: <a href={MAIL_LINKS.privacy} className="text-accent font-semibold hover:underline">support@chainforensix.com</a> or <a href={MAIL_LINKS.contact} className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>.</p>
                     </section>
                 </div>
             </div>

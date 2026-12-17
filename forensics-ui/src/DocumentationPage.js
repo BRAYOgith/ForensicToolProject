@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
+import { MAIL_LINKS } from './utils/mailLinks';
 
 const docsSchema = {
     '@context': 'https://schema.org',
@@ -162,7 +163,7 @@ const DocumentationPage = () => {
                         <div className="card-base group hover:border-accent transition-colors">
                             <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">How do I verify official ChainForensix domains and emails?</h3>
                             <p className="text-[var(--text-secondary)] leading-relaxed">
-                                Our only official website is <strong>https://chainforensix.com</strong>, and official emails come strictly from <a href="mailto:info@chainforensix.com" className="text-accent font-semibold hover:underline">info@chainforensix.com</a>, <a href="mailto:support@chainforensix.com" className="text-accent font-semibold hover:underline">support@chainforensix.com</a>, and <a href="mailto:contact@chainforensix.com" className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>. Our public source code is maintained by founder Brian Njoki at <a href="https://github.com/BRAYOgith/ForensicToolProject" target="_blank" rel="noopener noreferrer" className="text-accent font-semibold hover:underline">github.com/BRAYOgith/ForensicToolProject</a>.
+                                Our only official website is <strong>https://chainforensix.com</strong>, and official emails come strictly from <a href={MAIL_LINKS.info} className="text-accent font-semibold hover:underline">info@chainforensix.com</a>, <a href={MAIL_LINKS.support} className="text-accent font-semibold hover:underline">support@chainforensix.com</a>, and <a href={MAIL_LINKS.contact} className="text-accent font-semibold hover:underline">contact@chainforensix.com</a>. Our public source code is maintained by founder Brian Njoki at <a href="https://github.com/BRAYOgith/ForensicToolProject" target="_blank" rel="noopener noreferrer" className="text-accent font-semibold hover:underline">github.com/BRAYOgith/ForensicToolProject</a>.
                             </p>
                         </div>
 

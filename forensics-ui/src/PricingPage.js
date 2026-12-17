@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import SEO from './components/SEO';
 import { API_BASE } from './api';
+import { MAIL_LINKS } from './utils/mailLinks';
 
 const isSafeHttpsUrl = (u) => {
     try {
@@ -792,7 +793,7 @@ const PricingPage = () => {
                         <span className="text-accent font-bold tracking-widest uppercase text-xs mb-2 block">Direct Founder Desk</span>
                         <h2 className="text-2xl sm:text-3xl font-heading font-bold mb-3">Request a Dossier, License, or Custom Invoice</h2>
                         <p className="text-[var(--text-secondary)] text-sm">
-                            Need a formal institutional invoice, Done-For-You case capture, or platform acquisition discussion? Submit your details below or email <a href="mailto:contact@chainforensix.com" className="text-accent font-semibold hover:underline">contact@chainforensix.com</a> for a direct response from Brian Njoki.
+                            Need a formal institutional invoice, Done-For-You case capture, or platform acquisition discussion? Submit your details below or email <a href={MAIL_LINKS.contact} className="text-accent font-semibold hover:underline">contact@chainforensix.com</a> for a direct response from Brian Njoki.
                         </p>
                     </div>
 

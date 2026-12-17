@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { MAIL_LINKS } from './utils/mailLinks';
 
 const Footer = () => {
     return (
@@ -39,9 +40,9 @@ const Footer = () => {
                     <ul className="space-y-2.5 text-sm text-[var(--text-secondary)]">
                         <li><Link to="/privacy" className="hover:text-accent transition-colors">Privacy Policy</Link></li>
                         <li><Link to="/terms" className="hover:text-accent transition-colors">Terms of Service</Link></li>
-                        <li><a href="mailto:info@chainforensix.com" className="hover:text-accent transition-colors break-all">info@chainforensix.com</a></li>
-                        <li><a href="mailto:support@chainforensix.com" className="hover:text-accent transition-colors break-all">support@chainforensix.com</a></li>
-                        <li><a href="mailto:contact@chainforensix.com" className="hover:text-accent transition-colors break-all">contact@chainforensix.com</a></li>
+                        <li><a href={MAIL_LINKS.info} className="hover:text-accent transition-colors break-all">info@chainforensix.com</a></li>
+                        <li><a href={MAIL_LINKS.support} className="hover:text-accent transition-colors break-all">support@chainforensix.com</a></li>
+                        <li><a href={MAIL_LINKS.contact} className="hover:text-accent transition-colors break-all">contact@chainforensix.com</a></li>
                     </ul>
                 </div>
             </div>
