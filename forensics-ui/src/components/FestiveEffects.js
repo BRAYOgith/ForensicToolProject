@@ -237,16 +237,8 @@ export function ChristmasGreetingBanner({ variant = 'landing', onDismiss }) {
               <SantaClausIllustration className="w-12 h-12 relative z-10" />
             </div>
             <div>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-widest bg-red-500/20 text-red-300 border border-red-400/30">
-                  Season&apos;s Greetings {year}
-                </span>
-                <span className="text-xs font-mono text-emerald-300/90">
-                  Systems Active &amp; Updated
-                </span>
-              </div>
               <p className="text-sm sm:text-base font-bold text-white">
-                Merry Christmas from ChainForensix!
+                Merry Christmas {year} from ChainForensix!
               </p>
               <p className="text-xs sm:text-sm text-slate-300">
                 Wishing you peace, truth, and uninterrupted forensic integrity throughout the festive season.
@@ -280,16 +272,8 @@ export function ChristmasGreetingBanner({ variant = 'landing', onDismiss }) {
               <ChristmasTreeIllustration className="w-9 h-11 -ml-2 opacity-90 christmas-sway-reverse hidden sm:block" />
             </div>
             <div>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-widest bg-amber-400/20 text-amber-200 border border-amber-300/35">
-                  Merry Christmas {year}
-                </span>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-                  Holiday Edition &bull; 24/7 Evidence Protection
-                </span>
-              </div>
               <p className="text-sm sm:text-base font-semibold text-white">
-                Warm holiday wishes from the ChainForensix team in Nairobi!
+                Merry Christmas {year} from the ChainForensix team in Nairobi!
               </p>
               <p className="text-xs sm:text-sm text-slate-200/90 max-w-2xl">
                 Thank you for trusting us this year. Even during the festive break, our AI triage, OCR, and blockchain preservation tools stay online and updated for you.
