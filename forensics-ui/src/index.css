@@ -267,3 +267,107 @@
 .animate-float {
   animation: float 6s ease-in-out infinite;
 }
+
+@keyframes christmasTwinkle {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1.2);
+  }
+  50% {
+    opacity: 0.45;
+    filter: brightness(0.85);
+  }
+}
+
+@keyframes christmasBulbGlow {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes christmasSway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes santaHatBob {
+  0%,
+  100% {
+    transform: rotate(-14deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(-10deg) translateY(-1.5px);
+  }
+}
+
+.christmas-twinkle {
+  animation: christmasTwinkle 2.2s ease-in-out infinite;
+}
+
+.christmas-twinkle-delay-1 {
+  animation: christmasTwinkle 2.4s ease-in-out 0.7s infinite;
+}
+
+.christmas-twinkle-delay-2 {
+  animation: christmasTwinkle 2.6s ease-in-out 1.3s infinite;
+}
+
+.christmas-star-glow {
+  filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.8));
+  animation: christmasTwinkle 2s ease-in-out infinite;
+}
+
+.christmas-bulb {
+  animation: christmasBulbGlow 2.4s ease-in-out infinite;
+}
+
+.christmas-sway {
+  transform-origin: bottom center;
+  animation: christmasSway 4.5s ease-in-out infinite;
+}
+
+.christmas-sway-reverse {
+  transform-origin: bottom center;
+  animation: christmasSway 5s ease-in-out infinite reverse;
+}
+
+.santa-hat-bob {
+  transform-origin: bottom left;
+  animation: santaHatBob 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-twinkle,
+  .christmas-twinkle-delay-1,
+  .christmas-twinkle-delay-2,
+  .christmas-star-glow,
+  .christmas-bulb,
+  .christmas-sway,
+  .christmas-sway-reverse,
+  .santa-hat-bob {
+    animation: none !important;
+  }
+}
+
+[data-accessibility='pwd'] .christmas-twinkle,
+[data-accessibility='pwd'] .christmas-twinkle-delay-1,
+[data-accessibility='pwd'] .christmas-twinkle-delay-2,
+[data-accessibility='pwd'] .christmas-star-glow,
+[data-accessibility='pwd'] .christmas-bulb,
+[data-accessibility='pwd'] .christmas-sway,
+[data-accessibility='pwd'] .christmas-sway-reverse,
+[data-accessibility='pwd'] .santa-hat-bob {
+  animation: none !important;
+}

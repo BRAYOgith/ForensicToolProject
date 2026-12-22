@@ -2,6 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 import ReviewsSection from './components/ReviewsSection';
+import {
+    ChristmasGreetingBanner,
+    ChristmasTreeIllustration,
+    SantaHatIcon
+} from './components/FestiveEffects';
 import { MAIL_LINKS } from './utils/mailLinks';
 
 const LandingPage = () => {
@@ -9,6 +14,12 @@ const LandingPage = () => {
     const [activePointInv, setActivePointInv] = useState(0);
     const [activeFact, setActiveFact] = useState(0);
     const [isFlipping, setIsFlipping] = useState(false);
+    const [showHolidayBanner, setShowHolidayBanner] = useState(() => sessionStorage.getItem('hide_holiday_banner') !== '1');
+
+    const handleDismissHolidayBanner = () => {
+        setShowHolidayBanner(false);
+        sessionStorage.setItem('hide_holiday_banner', '1');
+    };
 
     const forensicBriefs = [
         {
@@ -86,10 +97,22 @@ const LandingPage = () => {
                 canonical="https://chainforensix.com/"
             />
 
+            {showHolidayBanner && (
+                <ChristmasGreetingBanner variant="landing" onDismiss={handleDismissHolidayBanner} />
+            )}
+
             <header className="relative py-12 sm:py-20 lg:py-28 px-4 sm:px-6 overflow-hidden bg-[var(--bg-secondary)] border-b border-[var(--border-color)]">
+                <div className="hidden xl:block absolute bottom-2 left-4 opacity-85 pointer-events-none select-none z-0">
+                    <ChristmasTreeIllustration className="w-16 h-20 christmas-sway" />
+                </div>
+                <div className="hidden xl:block absolute bottom-2 right-4 opacity-85 pointer-events-none select-none z-0">
+                    <ChristmasTreeIllustration className="w-16 h-20 christmas-sway-reverse" />
+                </div>
+
                 <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center relative z-10">
                     <div className="reveal active">
-                        <span className="inline-block px-3 py-1 rounded-full bg-accent/10 text-accent font-bold tracking-widest uppercase text-xs mb-4">
+                        <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 text-accent font-bold tracking-widest uppercase text-xs mb-4 relative">
+                            <SantaHatIcon className="w-5 h-5 -ml-1 -mt-1 shrink-0" />
                             Digital Evidence &amp; Legal Forensics
                         </span>
                         <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-5 leading-tight font-heading text-[var(--text-primary)]">

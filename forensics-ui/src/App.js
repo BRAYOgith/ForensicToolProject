@@ -17,6 +17,7 @@ import PrivacyPage from './PrivacyPage';
 import TermsPage from './TermsPage';
 import Footer from './Footer';
 import ChatbotWidget from './components/ChatbotWidget';
+import { SnowfallOverlay, SantaHatIcon } from './components/FestiveEffects';
 import AdminDashboard from './AdminDashboard';
 import { API_BASE } from './api';
 import './index.css';
@@ -156,6 +157,7 @@ function MainLayout() {
   const location = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('token'));
   const [isPwdMode, setIsPwdMode] = useState(localStorage.getItem('pwd') === 'true');
+  const [isSnowEnabled, setIsSnowEnabled] = useState(() => localStorage.getItem('festive_snow') !== 'false');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -230,9 +232,17 @@ function MainLayout() {
   };
 
   const togglePwd = () => setIsPwdMode(prev => !prev);
+  const toggleSnow = () => {
+    setIsSnowEnabled(prev => {
+      const next = !prev;
+      localStorage.setItem('festive_snow', String(next));
+      return next;
+    });
+  };
 
   return (
     <div className="min-h-screen flex flex-col font-sans transition-colors duration-300 overflow-x-hidden">
+      <SnowfallOverlay enabled={isSnowEnabled && !isPwdMode} />
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-orange-500 focus:text-white focus:rounded-md">
         Skip to main content
       </a>
@@ -240,14 +250,26 @@ function MainLayout() {
       <nav role="navigation" aria-label="Main Navigation" className="bg-[var(--bg-color)]/95 backdrop-blur-md border-b border-[var(--border-color)] px-4 sm:px-6 py-3 sm:py-4 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto flex justify-between items-center gap-3">
           <Link to="/" className="flex items-center gap-2.5 text-xl sm:text-2xl font-bold text-[var(--text-primary)] shrink-0 group" aria-label="ChainForensix Home">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center overflow-hidden border border-white/10 shrink-0">
-              <img src="/logo.png" alt="" role="presentation" className="w-full h-full object-cover" />
+            <div className="relative w-9 h-9 sm:w-10 sm:h-10 shrink-0">
+              <SantaHatIcon className="w-7 h-7 sm:w-8 sm:h-8 absolute -top-3.5 -left-2 z-20 pointer-events-none santa-hat-bob drop-shadow-sm" />
+              <div className="w-full h-full rounded-full flex items-center justify-center overflow-hidden border border-white/10">
+                <img src="/logo.png" alt="" role="presentation" className="w-full h-full object-cover" />
+              </div>
             </div>
             <span className="tracking-tight font-heading">ChainForensix</span>
           </Link>
 
           <div className="hidden lg:flex items-center gap-5">
             <div className="flex items-center gap-2 border-r border-[var(--border-color)] pr-5">
+              <button
+                type="button"
+                onClick={toggleSnow}
+                className={`px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] transition-all text-xs font-bold uppercase tracking-wider border ${isSnowEnabled && !isPwdMode ? 'text-sky-500 border-sky-500/30' : 'text-[var(--text-secondary)] border-transparent hover:text-accent'}`}
+                title="Toggle Christmas Snowfall"
+                aria-pressed={isSnowEnabled && !isPwdMode}
+              >
+                Snow: {isSnowEnabled && !isPwdMode ? 'ON' : 'OFF'}
+              </button>
               <button
                 type="button"
                 onClick={togglePwd}
@@ -307,6 +329,15 @@ function MainLayout() {
           </div>
 
           <div className="flex lg:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleSnow}
+              className={`px-2 py-1.5 rounded-md bg-[var(--bg-secondary)] border text-[11px] font-bold uppercase tracking-wider ${isSnowEnabled && !isPwdMode ? 'text-sky-500 border-sky-500/40' : 'text-[var(--text-secondary)] border-[var(--border-color)]'}`}
+              title="Toggle Christmas Snowfall"
+              aria-pressed={isSnowEnabled && !isPwdMode}
+            >
+              Snow
+            </button>
             <button
               type="button"
               onClick={togglePwd}
