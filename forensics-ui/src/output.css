@@ -970,10 +970,6 @@ h1,
   height: 2.5rem;
 }
 
-.h-11 {
-  height: 2.75rem;
-}
-
 .h-2 {
   height: 0.5rem;
 }
@@ -1073,10 +1069,6 @@ h1,
 
 .w-10 {
   width: 2.5rem;
-}
-
-.w-11 {
-  width: 2.75rem;
 }
 
 .w-14 {
@@ -1647,10 +1639,6 @@ h1,
   border-color: rgb(251 191 36 / 0.3);
 }
 
-.border-amber-400\/35 {
-  border-color: rgb(251 191 36 / 0.35);
-}
-
 .border-amber-400\/40 {
   border-color: rgb(251 191 36 / 0.4);
 }
@@ -1979,10 +1967,6 @@ h1,
 .bg-amber-400 {
   --tw-bg-opacity: 1;
   background-color: rgb(251 191 36 / var(--tw-bg-opacity, 1));
-}
-
-.bg-amber-400\/15 {
-  background-color: rgb(251 191 36 / 0.15);
 }
 
 .bg-amber-50 {
@@ -3365,14 +3349,6 @@ h1,
 
 .opacity-10 {
   opacity: 0.1;
-}
-
-.opacity-15 {
-  opacity: 0.15;
-}
-
-.opacity-20 {
-  opacity: 0.2;
 }
 
 .opacity-40 {

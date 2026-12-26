@@ -2,10 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 import ReviewsSection from './components/ReviewsSection';
-import {
-    NewYearBanner,
-    NewYearSparkleIcon
-} from './components/NewYearTheme';
+import { NewYearBanner } from './components/NewYearTheme';
 import { MAIL_LINKS } from './utils/mailLinks';
 
 const LandingPage = () => {
@@ -104,7 +101,6 @@ const LandingPage = () => {
                 <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center relative z-10">
                     <div className="reveal active">
                         <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 text-accent font-bold tracking-widest uppercase text-xs mb-4 relative">
-                            <NewYearSparkleIcon className="w-4 h-4 shrink-0" />
                             Digital Evidence &amp; Legal Forensics
                         </span>
                         <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-5 leading-tight font-heading text-[var(--text-primary)]">
