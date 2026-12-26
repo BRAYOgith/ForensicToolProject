@@ -3592,10 +3592,6 @@ h1,
   transition-duration: 1000ms;
 }
 
-.duration-200 {
-  transition-duration: 200ms;
-}
-
 .duration-300 {
   transition-duration: 300ms;
 }
@@ -3805,8 +3801,25 @@ h1,
   }
 }
 
+@keyframes wrappedProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .wrapped-enter {
   animation: wrappedEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wrapped-progress-fill {
+  transform-origin: left center;
+  animation-name: wrappedProgressFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

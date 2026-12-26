@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from './api';
 import { getNewYearContext } from './components/NewYearTheme';
 import { createWrappedMusicPlayer } from './utils/wrappedAudio';
@@ -14,6 +14,8 @@ const SLIDE_NAMES = [
   'Your Archetype',
   'Evidence Receipt',
 ];
+
+const SLIDE_DURATIONS_MS = [6000, 6500, 6500, 7000, 6000, 8500];
 
 function SoundIcon({ muted }) {
   if (muted) {
@@ -236,6 +238,7 @@ function renderShareCanvas(data, scope, slideIdx) {
 }
 
 function WrappedPage() {
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -247,12 +250,24 @@ function WrappedPage() {
   const [shareFeedback, setShareFeedback] = useState('');
   const [isMuted, setIsMuted] = useState(() => localStorage.getItem('wrapped_music_muted') === '1');
   const [musicStarted, setMusicStarted] = useState(false);
+  const [isHolding, setIsHolding] = useState(false);
 
   const touchStartX = useRef(null);
   const playerRef = useRef(null);
+  const remainingMsRef = useRef(SLIDE_DURATIONS_MS[0]);
+  const slideStartedAtRef = useRef(null);
 
   const fallbackYears = getNewYearContext();
   const totalSlides = SLIDE_NAMES.length;
+  const isPaused = shareOpen || isHolding;
+
+  const exitWrapped = useCallback(() => {
+    if (playerRef.current) {
+      playerRef.current.stop();
+    }
+    const target = data?.is_admin || localStorage.getItem('is_admin') === '1' ? '/admin' : '/analyze';
+    navigate(target, { replace: true });
+  }, [data, navigate]);
 
   useEffect(() => {
     const player = createWrappedMusicPlayer();
@@ -318,13 +333,52 @@ function WrappedPage() {
 
   const goNext = useCallback(() => {
     ensureMusicStarted();
-    setSlideIndex((prev) => Math.min(prev + 1, totalSlides - 1));
-  }, [ensureMusicStarted, totalSlides]);
+    if (slideIndex >= totalSlides - 1) {
+      exitWrapped();
+      return;
+    }
+    setSlideIndex((prev) => prev + 1);
+  }, [ensureMusicStarted, slideIndex, totalSlides, exitWrapped]);
 
   const goPrev = useCallback(() => {
     ensureMusicStarted();
     setSlideIndex((prev) => Math.max(prev - 1, 0));
   }, [ensureMusicStarted]);
+
+  useEffect(() => {
+    remainingMsRef.current = SLIDE_DURATIONS_MS[slideIndex] || 6500;
+  }, [slideIndex]);
+
+  useEffect(() => {
+    if (loading || error || !data) return;
+    if (isPaused) {
+      if (slideStartedAtRef.current !== null) {
+        const elapsed = Date.now() - slideStartedAtRef.current;
+        remainingMsRef.current = Math.max(250, remainingMsRef.current - elapsed);
+        slideStartedAtRef.current = null;
+      }
+      return;
+    }
+
+    slideStartedAtRef.current = Date.now();
+    const timer = window.setTimeout(() => {
+      slideStartedAtRef.current = null;
+      if (slideIndex >= totalSlides - 1) {
+        exitWrapped();
+      } else {
+        setSlideIndex((prev) => prev + 1);
+      }
+    }, remainingMsRef.current);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (slideStartedAtRef.current !== null) {
+        const elapsed = Date.now() - slideStartedAtRef.current;
+        remainingMsRef.current = Math.max(250, remainingMsRef.current - elapsed);
+        slideStartedAtRef.current = null;
+      }
+    };
+  }, [loading, error, data, slideIndex, isPaused, totalSlides, exitWrapped]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -347,10 +401,13 @@ function WrappedPage() {
 
   const handleTouchStart = (e) => {
     if (shareOpen) return;
+    if (e.target.closest('button, a, textarea, input')) return;
     touchStartX.current = e.touches[0].clientX;
+    setIsHolding(true);
   };
 
   const handleTouchEnd = (e) => {
+    setIsHolding(false);
     if (shareOpen || touchStartX.current === null) return;
     const delta = e.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
@@ -362,7 +419,6 @@ function WrappedPage() {
     if (shareOpen) return;
     if (e.target.closest('button, a, textarea, input')) return;
     ensureMusicStarted();
-    if (slideIndex === totalSlides - 1) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     if (clickX < rect.width * 0.28) {
@@ -553,7 +609,7 @@ function WrappedPage() {
       onClick={handleStageClick}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`min-h-[100dvh] w-full flex flex-col justify-between select-none transition-colors duration-300 relative overflow-hidden ${slideThemes[slideIndex]} ${slideIndex < totalSlides - 1 && !shareOpen ? 'cursor-pointer' : ''}`}
+      className={`min-h-[100dvh] w-full flex flex-col justify-between select-none transition-colors duration-300 relative overflow-hidden ${slideThemes[slideIndex]} ${!shareOpen ? 'cursor-pointer' : ''}`}
     >
       <header className="relative z-20 w-full max-w-5xl mx-auto px-4 sm:px-8 pt-4 sm:pt-6">
         <div className="grid grid-cols-6 gap-2" role="tablist" aria-label="Story progress">
@@ -572,16 +628,26 @@ function WrappedPage() {
               className="py-2 focus:outline-none"
             >
               <div
-                className={`h-1 transition-all duration-200 ${
-                  idx <= slideIndex
-                    ? isLightSlide
-                      ? 'bg-slate-950'
-                      : 'bg-white'
-                    : isLightSlide
-                    ? 'bg-slate-950/25'
-                    : 'bg-white/25'
+                className={`h-1 overflow-hidden ${
+                  isLightSlide ? 'bg-slate-950/25' : 'bg-white/25'
                 }`}
-              />
+              >
+                {idx < slideIndex && (
+                  <div className={`h-full w-full ${isLightSlide ? 'bg-slate-950' : 'bg-white'}`} />
+                )}
+                {idx === slideIndex && (
+                  <div
+                    key={`progress-${slideIndex}`}
+                    className={`h-full w-full wrapped-progress-fill ${
+                      isLightSlide ? 'bg-slate-950' : 'bg-white'
+                    }`}
+                    style={{
+                      animationDuration: `${SLIDE_DURATIONS_MS[slideIndex]}ms`,
+                      animationPlayState: isPaused ? 'paused' : 'running',
+                    }}
+                  />
+                )}
+              </div>
             </button>
           ))}
         </div>
