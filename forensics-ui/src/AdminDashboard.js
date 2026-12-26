@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE, getLocalDateStr } from './api';
-import { ChristmasGreetingBanner, SantaHatIcon } from './components/FestiveEffects';
+import { NewYearBanner } from './components/NewYearTheme';
 import {
   Chart as ChartJS,
   ArcElement,
@@ -59,7 +59,7 @@ function AdminDashboard() {
   const [userLoading, setUserLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [showHolidayBanner, setShowHolidayBanner] = useState(() => sessionStorage.getItem('hide_dash_holiday_banner') !== '1');
+  const [showNewYearBanner, setShowNewYearBanner] = useState(() => sessionStorage.getItem('hide_dash_new_year_banner') !== '1');
 
   const [activityFilters, setActivityFilters] = useState({
     user_id: '',
@@ -737,12 +737,12 @@ function AdminDashboard() {
       <div className="glow-orb w-[500px] h-[500px] bg-purple-500/10 -bottom-48 -right-48"></div>
 
       <div className="max-w-7xl mx-auto relative z-10">
-        {showHolidayBanner && (
-          <ChristmasGreetingBanner
+        {showNewYearBanner && (
+          <NewYearBanner
             variant="dashboard"
             onDismiss={() => {
-              setShowHolidayBanner(false);
-              sessionStorage.setItem('hide_dash_holiday_banner', '1');
+              setShowNewYearBanner(false);
+              sessionStorage.setItem('hide_dash_new_year_banner', '1');
             }}
           />
         )}
@@ -750,10 +750,7 @@ function AdminDashboard() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6">
           <div>
             <h1 className="text-5xl font-black uppercase tracking-tighter mb-2 text-[var(--text-primary)] inline-flex items-center gap-2 relative">
-              <span className="relative inline-block">
-                <SantaHatIcon className="w-8 h-8 absolute -top-5 -left-3 pointer-events-none santa-hat-bob" />
-                Admin
-              </span>{' '}
+              <span>Admin</span>{' '}
               <span className="text-[var(--accent-cyan)]">Dashboard</span>
             </h1>
             <p className="text-[var(--text-secondary)] text-base font-bold uppercase tracking-widest">

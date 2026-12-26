@@ -3548,6 +3548,261 @@ def report_stats(current_user, user_id):
         'trend': trend
     })
 
+@app.route('/wrapped', methods=['GET'])
+@token_required
+def get_user_wrapped(current_user):
+    now = datetime.now(timezone.utc)
+    default_year = now.year - 1 if now.month == 1 else now.year
+    year_param = request.args.get('year', type=int)
+    year = year_param if (year_param and 2020 <= year_param <= 2100) else default_year
+    next_year = year + 1
+
+    year_start = f'{year}-01-01T00:00:00'
+    year_end = f'{next_year}-01-01T00:00:00'
+    uid = int(current_user)
+
+    conn = sqlite3.connect('forensic.db')
+    c = conn.cursor()
+
+    try:
+        c.execute('SELECT username, created_at, is_admin FROM users WHERE id = ?', (uid,))
+        user_row = c.fetchone()
+        if not user_row:
+            return jsonify({'error': 'User not found'}), 404
+
+        username = user_row[0] or 'Investigator'
+        member_since = str(user_row[1]) if user_row[1] else None
+        is_admin = bool(user_row[2])
+
+        c.execute(
+            '''SELECT timestamp, category, is_defamatory, confidence
+               FROM fetched_evidence
+               WHERE user_id = ? AND timestamp >= ? AND timestamp < ?''',
+            (uid, year_start, year_end)
+        )
+        fetched_rows = c.fetchall()
+
+        c.execute(
+            '''SELECT timestamp
+               FROM stored_evidence
+               WHERE user_id = ? AND timestamp >= ? AND timestamp < ?''',
+            (uid, year_start, year_end)
+        )
+        stored_rows = c.fetchall()
+
+        c.execute(
+            '''SELECT action, timestamp
+               FROM audit_logs
+               WHERE user_id = ? AND timestamp >= ? AND timestamp < ?''',
+            (uid, year_start, year_end)
+        )
+        audit_rows = c.fetchall()
+
+        month_names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        full_month_names = [
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'
+        ]
+        monthly_counts = [0] * 12
+        active_dates = set()
+        hour_buckets = {'morning': 0, 'afternoon': 0, 'evening': 0, 'night': 0}
+
+        safe_count = 0
+        defamatory_count = 0
+        hate_speech_count = 0
+        flagged_count = 0
+        confidence_sum = 0.0
+        confidence_count = 0
+        highest_confidence = 0.0
+        first_activity = None
+
+        def _record_timestamp(ts_val):
+            nonlocal first_activity
+            if not ts_val:
+                return
+            ts_str = str(ts_val)
+            if first_activity is None or ts_str < first_activity:
+                first_activity = ts_str
+            if len(ts_str) >= 10:
+                active_dates.add(ts_str[:10])
+            try:
+                month_idx = int(ts_str[5:7]) - 1
+                if 0 <= month_idx < 12:
+                    monthly_counts[month_idx] += 1
+                if len(ts_str) >= 13:
+                    hour_utc = int(ts_str[11:13])
+                    hour_eat = (hour_utc + 3) % 24
+                    if 5 <= hour_eat < 12:
+                        hour_buckets['morning'] += 1
+                    elif 12 <= hour_eat < 17:
+                        hour_buckets['afternoon'] += 1
+                    elif 17 <= hour_eat < 22:
+                        hour_buckets['evening'] += 1
+                    else:
+                        hour_buckets['night'] += 1
+            except (ValueError, IndexError):
+                pass
+
+        for ts_val, cat, is_def, conf in fetched_rows:
+            _record_timestamp(ts_val)
+            cat_str = (cat or '').strip()
+            if cat_str == 'Safe':
+                safe_count += 1
+            elif cat_str == 'Defamatory':
+                defamatory_count += 1
+            elif cat_str == 'Hate Speech':
+                hate_speech_count += 1
+
+            if is_def or cat_str in ('Defamatory', 'Hate Speech'):
+                flagged_count += 1
+
+            if conf is not None:
+                try:
+                    c_val = float(conf)
+                    if c_val <= 1.0:
+                        c_val *= 100.0
+                    confidence_sum += c_val
+                    confidence_count += 1
+                    if c_val > highest_confidence:
+                        highest_confidence = c_val
+                except (ValueError, TypeError):
+                    pass
+
+        for (ts_val,) in stored_rows:
+            if ts_val and len(str(ts_val)) >= 10:
+                active_dates.add(str(ts_val)[:10])
+
+        reports_generated = 0
+        retrievals_verified = 0
+        for action, ts_val in audit_rows:
+            act = (action or '').lower()
+            if 'report' in act:
+                reports_generated += 1
+            if 'retrieve' in act or 'verify' in act or 'get_evidence' in act:
+                retrievals_verified += 1
+            if ts_val and len(str(ts_val)) >= 10:
+                active_dates.add(str(ts_val)[:10])
+
+        posts_analyzed = len(fetched_rows)
+        evidence_anchored = len(stored_rows)
+        total_audit_actions = len(audit_rows)
+        anchoring_rate = round((evidence_anchored / posts_analyzed) * 100) if posts_analyzed > 0 else 0
+        avg_confidence = round(confidence_sum / confidence_count, 1) if confidence_count > 0 else 0.0
+        highest_confidence = round(highest_confidence, 1)
+
+        max_month_count = max(monthly_counts) if monthly_counts else 0
+        if max_month_count > 0:
+            busiest_idx = monthly_counts.index(max_month_count)
+            busiest_month = full_month_names[busiest_idx]
+        else:
+            busiest_month = None
+
+        peak_bucket = max(hour_buckets, key=hour_buckets.get) if sum(hour_buckets.values()) > 0 else None
+        rhythm_labels = {
+            'morning': ('Morning Investigator', 'Most of your analyses happened between 5 AM and noon.'),
+            'afternoon': ('Daylight Analyst', 'You did your sharpest forensic work during afternoon hours.'),
+            'evening': ('Evening Sentinel', 'You protected digital evidence well into the evening.'),
+            'night': ('Night Owl Investigator', 'Late-night vigilance kept volatile evidence safe before deletion.'),
+        }
+        rhythm_title, rhythm_desc = rhythm_labels.get(
+            peak_bucket,
+            ('Ready for Action', f'Your {next_year} forensic rhythm starts with your next analysis.')
+        )
+
+        if posts_analyzed == 0 and evidence_anchored == 0 and total_audit_actions == 0:
+            persona = {
+                'title': 'Fresh Horizon Explorer',
+                'tagline': f'Ready to make {next_year} your year of verifiable digital evidence.',
+                'badge': 'NEW YEAR PIONEER'
+            }
+        elif evidence_anchored >= 5 and anchoring_rate >= 50:
+            persona = {
+                'title': 'Blockchain Guardian',
+                'tagline': 'You consistently sealed volatile posts with immutable on-chain proof.',
+                'badge': 'CHAIN OF CUSTODY PRO'
+            }
+        elif flagged_count >= 5 and posts_analyzed > 0 and (flagged_count / posts_analyzed) >= 0.45:
+            persona = {
+                'title': 'Defamation & Hate Speech Hunter',
+                'tagline': 'Your keen eye surfaced high-risk content before it vanished from X.',
+                'badge': 'HIGH-SIGNAL TRIAGE'
+            }
+        elif reports_generated >= 3 or retrievals_verified >= 3:
+            persona = {
+                'title': 'Court-Ready Archivist',
+                'tagline': 'You turned raw social media traces into structured forensic dossiers.',
+                'badge': 'DOSSIER SPECIALIST'
+            }
+        elif peak_bucket == 'night':
+            persona = {
+                'title': 'Midnight Evidence Sentinel',
+                'tagline': 'While the timeline slept, you preserved the truth.',
+                'badge': 'NIGHT WATCH'
+            }
+        else:
+            persona = {
+                'title': 'Digital Truth Investigator',
+                'tagline': f'You kept forensic integrity strong throughout {year}.',
+                'badge': f'{year} INVESTIGATOR'
+            }
+
+        platform_summary = None
+        if is_admin:
+            c.execute('SELECT COUNT(*) FROM fetched_evidence WHERE timestamp >= ? AND timestamp < ?', (year_start, year_end))
+            plat_fetched = c.fetchone()[0]
+            c.execute('SELECT COUNT(*) FROM stored_evidence WHERE timestamp >= ? AND timestamp < ?', (year_start, year_end))
+            plat_stored = c.fetchone()[0]
+            c.execute('SELECT COUNT(*) FROM users')
+            plat_users = c.fetchone()[0]
+            platform_summary = {
+                'total_posts_analyzed': plat_fetched,
+                'total_evidence_anchored': plat_stored,
+                'total_users': plat_users
+            }
+
+        return jsonify({
+            'year': year,
+            'next_year': next_year,
+            'username': username,
+            'member_since': member_since,
+            'is_admin': is_admin,
+            'has_activity': (posts_analyzed + evidence_anchored + total_audit_actions) > 0,
+            'stats': {
+                'posts_analyzed': posts_analyzed,
+                'evidence_anchored': evidence_anchored,
+                'anchoring_rate': anchoring_rate,
+                'reports_generated': reports_generated,
+                'retrievals_verified': retrievals_verified,
+                'total_audit_actions': total_audit_actions,
+                'active_days': len(active_dates),
+                'avg_confidence': avg_confidence,
+                'highest_confidence': highest_confidence,
+                'first_activity': first_activity,
+                'categories': {
+                    'safe': safe_count,
+                    'defamatory': defamatory_count,
+                    'hate_speech': hate_speech_count,
+                    'flagged': flagged_count
+                }
+            },
+            'monthly_activity': [
+                {'month': month_names[i], 'count': monthly_counts[i]}
+                for i in range(12)
+            ],
+            'busiest_month': {
+                'name': busiest_month,
+                'count': max_month_count
+            },
+            'rhythm': {
+                'title': rhythm_title,
+                'description': rhythm_desc
+            },
+            'persona': persona,
+            'platform_summary': platform_summary
+        })
+    finally:
+        conn.close()
+
 @app.route('/generate-report/<user_id>', methods=['POST'])
 @token_required
 def generate_report(current_user, user_id):

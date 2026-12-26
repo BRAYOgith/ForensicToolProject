@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import api from './api';
-import { ChristmasGreetingBanner, SantaHatIcon } from './components/FestiveEffects';
+import { NewYearBanner } from './components/NewYearTheme';
 
 function FetchPage() {
   const [postId, setPostId] = useState('');
@@ -14,7 +14,7 @@ function FetchPage() {
   const [visualText, setVisualText] = useState('');
   const [isVisualConfirmed, setIsVisualConfirmed] = useState(true);
   const [brokenMediaIdx, setBrokenMediaIdx] = useState({});
-  const [showHolidayBanner, setShowHolidayBanner] = useState(() => sessionStorage.getItem('hide_dash_holiday_banner') !== '1');
+  const [showNewYearBanner, setShowNewYearBanner] = useState(() => sessionStorage.getItem('hide_dash_new_year_banner') !== '1');
   const storingRef = useRef(false);
 
 
@@ -245,12 +245,12 @@ function FetchPage() {
       <div className="absolute bottom-0 left-0 w-[40%] h-[40%] bg-cyan-500 rounded-full blur-[150px] opacity-10 glow-orb" style={{ animationDelay: '-5s' }}></div>
 
       <div className="max-w-4xl mx-auto relative z-10">
-        {showHolidayBanner && (
-          <ChristmasGreetingBanner
+        {showNewYearBanner && (
+          <NewYearBanner
             variant="dashboard"
             onDismiss={() => {
-              setShowHolidayBanner(false);
-              sessionStorage.setItem('hide_dash_holiday_banner', '1');
+              setShowNewYearBanner(false);
+              sessionStorage.setItem('hide_dash_new_year_banner', '1');
             }}
           />
         )}
@@ -258,11 +258,7 @@ function FetchPage() {
         <div className="glass-card rounded-3xl p-8">
           <header className="text-center mb-10">
             <h2 className="text-3xl font-extrabold text-[var(--text-primary)] mb-2 inline-flex items-center justify-center">
-              <span className="relative inline-block">
-                <SantaHatIcon className="w-7 h-7 absolute -top-4 -left-3 pointer-events-none santa-hat-bob" />
-                Forensic
-              </span>
-              <span className="ml-2">Analysis</span>
+              <span>Forensic Analysis</span>
             </h2>
             <p className="text-[var(--accent-cyan)] font-mono text-sm tracking-widest uppercase italic font-bold">X (Twitter) Scraper & AI Audit</p>
           </header>

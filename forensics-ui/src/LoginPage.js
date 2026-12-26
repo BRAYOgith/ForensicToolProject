@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { API_BASE } from './api';
@@ -38,6 +38,12 @@ function LoginPage({ setIsAuthenticated }) {
   const [adminRecoveryKeyInput, setAdminRecoveryKeyInput] = useState('');
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const getPostLoginRoute = (isAdmin) => {
+    const requestedPath = location.state?.from?.pathname;
+    if (requestedPath === '/wrapped') return '/wrapped';
+    return isAdmin ? '/admin' : '/analyze';
+  };
 
   const handleGoogleSuccess = async (tokenResponse) => {
     setError('');
@@ -64,7 +70,7 @@ function LoginPage({ setIsAuthenticated }) {
         localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
 
         if (setIsAuthenticated) setIsAuthenticated(true);
-        navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
+        navigate(getPostLoginRoute(data.is_admin), { replace: true });
       } else {
         setError(data.error || 'Google login failed');
       }
@@ -116,7 +122,7 @@ function LoginPage({ setIsAuthenticated }) {
         localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
 
         if (setIsAuthenticated) setIsAuthenticated(true);
-        navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
+        navigate(getPostLoginRoute(data.is_admin), { replace: true });
       } else {
         setError(data.error || 'Passkey login failed');
       }
@@ -193,7 +199,7 @@ function LoginPage({ setIsAuthenticated }) {
         localStorage.setItem('is_admin', data.is_admin ? '1' : '0');
 
         if (setIsAuthenticated) setIsAuthenticated(true);
-        navigate(data.is_admin ? '/admin' : '/analyze', { replace: true });
+        navigate(getPostLoginRoute(data.is_admin), { replace: true });
       } else {
         setError(data.error || 'Facebook login failed');
       }
@@ -234,11 +240,7 @@ function LoginPage({ setIsAuthenticated }) {
 
         if (setIsAuthenticated) setIsAuthenticated(true);
 
-        if (data.is_admin) {
-          navigate('/admin', { replace: true });
-        } else {
-          navigate('/analyze', { replace: true });
-        }
+        navigate(getPostLoginRoute(data.is_admin), { replace: true });
       } else {
         setError(data.error || 'Login failed');
       }

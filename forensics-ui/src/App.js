@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { startRegistration } from '@simplewebauthn/browser';
 import { HelmetProvider } from 'react-helmet-async';
@@ -17,10 +17,12 @@ import PrivacyPage from './PrivacyPage';
 import TermsPage from './TermsPage';
 import Footer from './Footer';
 import ChatbotWidget from './components/ChatbotWidget';
-import { SnowfallOverlay, SantaHatIcon } from './components/FestiveEffects';
+import { getNewYearContext } from './components/NewYearTheme';
 import AdminDashboard from './AdminDashboard';
 import { API_BASE } from './api';
 import './index.css';
+
+const WrappedPage = lazy(() => import('./WrappedPage'));
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -157,12 +159,12 @@ function MainLayout() {
   const location = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('token'));
   const [isPwdMode, setIsPwdMode] = useState(localStorage.getItem('pwd') === 'true');
-  const [isSnowEnabled, setIsSnowEnabled] = useState(() => localStorage.getItem('festive_snow') !== 'false');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { wrappedYear } = getNewYearContext();
 
   useEffect(() => {
     const path = location.pathname;
-    const isTechRoute = ['/login', '/analyze', '/retrieve', '/report', '/activate', '/reset-password', '/admin'].some(r => path.startsWith(r));
+    const isTechRoute = ['/login', '/analyze', '/retrieve', '/report', '/activate', '/reset-password', '/admin', '/wrapped'].some(r => path.startsWith(r));
     const mode = isTechRoute ? 'tech' : 'consultancy';
 
     document.body.setAttribute('data-theme-mode', mode);
@@ -232,17 +234,9 @@ function MainLayout() {
   };
 
   const togglePwd = () => setIsPwdMode(prev => !prev);
-  const toggleSnow = () => {
-    setIsSnowEnabled(prev => {
-      const next = !prev;
-      localStorage.setItem('festive_snow', String(next));
-      return next;
-    });
-  };
 
   return (
     <div className="min-h-screen flex flex-col font-sans transition-colors duration-300 overflow-x-hidden">
-      <SnowfallOverlay enabled={isSnowEnabled && !isPwdMode} />
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-orange-500 focus:text-white focus:rounded-md">
         Skip to main content
       </a>
@@ -251,7 +245,6 @@ function MainLayout() {
         <div className="max-w-7xl mx-auto flex justify-between items-center gap-3">
           <Link to="/" className="flex items-center gap-2.5 text-xl sm:text-2xl font-bold text-[var(--text-primary)] shrink-0 group" aria-label="ChainForensix Home">
             <div className="relative w-9 h-9 sm:w-10 sm:h-10 shrink-0">
-              <SantaHatIcon className="w-7 h-7 sm:w-8 sm:h-8 absolute -top-3.5 -left-2 z-20 pointer-events-none santa-hat-bob drop-shadow-sm" />
               <div className="w-full h-full rounded-full flex items-center justify-center overflow-hidden border border-white/10">
                 <img src="/logo.png" alt="" role="presentation" className="w-full h-full object-cover" />
               </div>
@@ -261,15 +254,6 @@ function MainLayout() {
 
           <div className="hidden lg:flex items-center gap-5">
             <div className="flex items-center gap-2 border-r border-[var(--border-color)] pr-5">
-              <button
-                type="button"
-                onClick={toggleSnow}
-                className={`px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] transition-all text-xs font-bold uppercase tracking-wider border ${isSnowEnabled && !isPwdMode ? 'text-sky-500 border-sky-500/30' : 'text-[var(--text-secondary)] border-transparent hover:text-accent'}`}
-                title="Toggle Christmas Snowfall"
-                aria-pressed={isSnowEnabled && !isPwdMode}
-              >
-                Snow: {isSnowEnabled && !isPwdMode ? 'ON' : 'OFF'}
-              </button>
               <button
                 type="button"
                 onClick={togglePwd}
@@ -308,6 +292,12 @@ function MainLayout() {
                     <Link to="/pricing" className="text-[var(--text-secondary)] hover:text-accent font-medium text-sm transition-colors">Support</Link>
                   </>
                 )}
+                <Link
+                  to="/wrapped"
+                  className="text-amber-400 hover:text-amber-300 font-semibold text-sm transition-colors"
+                >
+                  {wrappedYear} Wrapped
+                </Link>
                 <button
                   type="button"
                   onClick={handleEnrollPasskey}
@@ -329,15 +319,6 @@ function MainLayout() {
           </div>
 
           <div className="flex lg:hidden items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleSnow}
-              className={`px-2 py-1.5 rounded-md bg-[var(--bg-secondary)] border text-[11px] font-bold uppercase tracking-wider ${isSnowEnabled && !isPwdMode ? 'text-sky-500 border-sky-500/40' : 'text-[var(--text-secondary)] border-[var(--border-color)]'}`}
-              title="Toggle Christmas Snowfall"
-              aria-pressed={isSnowEnabled && !isPwdMode}
-            >
-              Snow
-            </button>
             <button
               type="button"
               onClick={togglePwd}
@@ -396,6 +377,9 @@ function MainLayout() {
                     <Link to="/pricing" className="px-3 py-2.5 rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] font-medium text-base">Support &amp; Mainnet</Link>
                   </>
                 )}
+                <Link to="/wrapped" className="px-3 py-2.5 rounded-md text-amber-300 font-bold text-base">
+                  {wrappedYear} Wrapped
+                </Link>
                 <button
                   type="button"
                   onClick={handleEnrollPasskey}
@@ -463,6 +447,22 @@ function MainLayout() {
                   </div>
                 </div>
               </UserProtectedRoute>
+            }
+          />
+          <Route
+            path="/wrapped"
+            element={
+              <ProtectedRoute>
+                <Suspense
+                  fallback={
+                    <div className="min-h-[60vh] flex items-center justify-center bg-[#0A1428] text-amber-300 text-sm font-bold uppercase tracking-widest">
+                      Loading Wrapped...
+                    </div>
+                  }
+                >
+                  <WrappedPage />
+                </Suspense>
+              </ProtectedRoute>
             }
           />
           <Route
