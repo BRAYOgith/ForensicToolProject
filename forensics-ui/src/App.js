@@ -161,6 +161,7 @@ function MainLayout() {
   const [isPwdMode, setIsPwdMode] = useState(localStorage.getItem('pwd') === 'true');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { wrappedYear } = getNewYearContext();
+  const isFullscreenRoute = location.pathname.startsWith('/wrapped');
 
   useEffect(() => {
     const path = location.pathname;
@@ -241,6 +242,7 @@ function MainLayout() {
         Skip to main content
       </a>
 
+      {!isFullscreenRoute && (
       <nav role="navigation" aria-label="Main Navigation" className="bg-[var(--bg-color)]/95 backdrop-blur-md border-b border-[var(--border-color)] px-4 sm:px-6 py-3 sm:py-4 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto flex justify-between items-center gap-3">
           <Link to="/" className="flex items-center gap-2.5 text-xl sm:text-2xl font-bold text-[var(--text-primary)] shrink-0 group" aria-label="ChainForensix Home">
@@ -399,6 +401,7 @@ function MainLayout() {
           </div>
         )}
       </nav>
+      )}
 
       <main id="main-content" role="main" className="flex-1 flex flex-col">
         <Routes>
@@ -480,8 +483,8 @@ function MainLayout() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <Footer />
-      <ChatbotWidget />
+      {!isFullscreenRoute && <Footer />}
+      {!isFullscreenRoute && <ChatbotWidget />}
     </div>
   );
 }
